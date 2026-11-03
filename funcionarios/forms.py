@@ -156,4 +156,5 @@ class CatalogoForm(forms.ModelForm):
 
 
 def catalogo_form(modelo):
-    return forms.modelform_factory(modelo, form=CatalogoForm, fields=['nombre'])
+    campos = ['nombre', 'jornada_semanal'] if modelo is Cargo else ['nombre']
+    return forms.modelform_factory(modelo, form=CatalogoForm, fields=campos)

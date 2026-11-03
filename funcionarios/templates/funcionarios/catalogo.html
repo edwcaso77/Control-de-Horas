@@ -18,6 +18,7 @@
         <thead>
             <tr>
                 <th>Nombre</th>
+                {% if tipo == 'cargos' %}<th>Jornada semanal</th>{% endif %}
                 <th>Estado</th>
                 <th></th>
             </tr>
@@ -26,6 +27,7 @@
             {% for elemento in elementos %}
                 <tr class="{% if not elemento.activo %}fila-inactiva{% endif %}">
                     <td>{{ elemento.nombre }}</td>
+                    {% if tipo == 'cargos' %}<td>{% if elemento.jornada_semanal %}{{ elemento.jornada_semanal|floatformat:"-1" }} h{% else %}<span class="ayuda">—</span>{% endif %}</td>{% endif %}
                     <td>
                         {% if elemento.activo %}<span class="etiqueta etiqueta-activo">Activo</span>
                         {% else %}<span class="etiqueta etiqueta-inactivo">Inactivo</span>{% endif %}
@@ -45,7 +47,7 @@
                     </td>
                 </tr>
             {% empty %}
-                <tr><td colspan="3" class="vacio">Todavía no hay {{ modelo.verbose_name_plural }} registrados.</td></tr>
+                <tr><td colspan="4" class="vacio">Todavía no hay {{ modelo.verbose_name_plural }} registrados.</td></tr>
             {% endfor %}
         </tbody>
     </table>

@@ -122,6 +122,51 @@ class ConteoSemanaTests(TestCase):
         archivo = self.client.get(reverse('reportes:conteo_excel'), {'semana': '2026-10-15', 'cargo': medico.pk})
         self.assertTrue(load_workbook(io.BytesIO(archivo.content))['Conteo de horas']['A1'].value.endswith(' · Médico'))
 
+    def test_horas_que_pasan_la_jornada_semanal_son_extra(self):
+        enfermero = Cargo.objects.create(nombre='Enfermero Profesional', jornada_semanal=42)
+        luis = crear_funcionario('3000', nombres='Luis', cargo=enfermero.pk)
+        x1 = TipoTurno.objects.create(nombre='Ala A (LMV)', abreviatura='X1', hora_inicio=hora(14), hora_fin=hora(23))
+        e = TipoTurno.objects.create(nombre='Extramural', abreviatura='E', horas_variables=True, pide_hora_inicio=True)
+        # Martes a sábado X1 (5 × 9 = 45 h) más 2 h de extramural: pasa de 42 h el sábado a las 20:00.
+        for dia in range(13, 18):
+            AsignacionTurno.objects.create(funcionario=luis, fecha=datetime.date(2026, 10, dia), tipo_turno=x1)
+        AsignacionTurno.objects.create(funcionario=luis, fecha=MARTES, tipo_turno=e, horas=2, hora_inicio=hora(8))
+        # Ana no tiene jornada en su cargo: sus 45 h no dan extras por jornada.
+        Cargo.objects.filter(pk=self.ana.cargo_id).update(jornada_semanal=None)
+        for dia in range(13, 18):
+            AsignacionTurno.objects.create(funcionario=self.ana, fecha=datetime.date(2026, 10, dia), tipo_turno=x1)
+
+        filas, totales, _ = conteo_semana(LUNES)
+        sabado = next(f for f in filas if f['funcionario'] == luis and f['fecha'] == SABADO)
+        self.assertEqual(sabado['horas']['extra_nocturna'], 3)  # 20:00 a 23:00
+        self.assertEqual(sabado['horas']['recargo_nocturno'], 1)  # 19:00 a 20:00, todavía dentro de la jornada
+        self.assertEqual(sabado['actividad'], 'X1 · Extra: pasa de 42 h en la semana')
+        self.assertEqual(totales[luis]['extra_nocturna'], 3)
+        self.assertEqual(totales[luis]['total_horas'], 47)
+        self.assertEqual(totales[self.ana]['extra_nocturna'], 0)
+        self.assertEqual(totales[self.ana]['recargo_nocturno'], 20)
+
+    def test_extra_por_jornada_de_dia(self):
+        enfermero = Cargo.objects.create(nombre='Enfermero Profesional', jornada_semanal=42)
+        luis = crear_funcionario('3000', nombres='Luis', cargo=enfermero.pk)
+        # Martes a sábado C1 (5 × 9 = 45 h): el sábado de 11:00 a 14:00 es extra diurna.
+        for dia in range(13, 18):
+            AsignacionTurno.objects.create(funcionario=luis, fecha=datetime.date(2026, 10, dia), tipo_turno=self.c1)
+        sabado = next(f for f in conteo_semana(LUNES)[0] if f['fecha'] == SABADO)
+        self.assertEqual((sabado['horas']['extra_diurna'], sabado['horas']['extra_nocturna']), (3, 0))
+        self.assertEqual(sabado['horas']['recargo_nocturno'], 1)  # 05:00 a 06:00
+
+    def test_jornada_semanal_en_el_cargo(self):
+        self.client.force_login(self.admin.usuario)
+        cargo = Cargo.objects.create(nombre='Enfermero Profesional')
+        self.assertEqual(cargo.jornada_semanal, 42)  # todos los cargos empiezan con 42 h
+        respuesta = self.client.post(reverse('funcionarios:catalogo_editar', args=['cargos', cargo.pk]),
+                                     {'nombre': 'Enfermero Profesional', 'jornada_semanal': '44'})
+        self.assertRedirects(respuesta, reverse('funcionarios:catalogo', args=['cargos']))
+        cargo.refresh_from_db()
+        self.assertEqual(cargo.jornada_semanal, 44)
+        self.assertContains(self.client.get(reverse('funcionarios:catalogo', args=['cargos'])), '44 h')
+
     def test_pantalla_solo_para_administradores(self):
         self.client.force_login(self.ana.usuario)
         self.assertEqual(self.client.get(reverse('reportes:conteo')).status_code, 403)

@@ -97,7 +97,7 @@ def conteo_excel(request):
     hoja['A1'] = f'Conteo de horas · semana del {lunes:%d/%m/%Y} al {domingo:%d/%m/%Y}{filtro}'
     hoja['A1'].font = fuente(bold=True, size=13)
     hoja['A2'] = (f'Nocturna: {INICIO_NOCHE:%H:%M} a {FIN_NOCHE:%H:%M}. Festivo: domingos y festivos. '
-                  'Horas extra: solicitudes aprobadas. Recargos, diurna festivo y nocturnas festivas: turnos asignados. '
+                  'Horas extra: solicitudes aprobadas y horas de turno que pasan de la jornada semanal del cargo. Recargos, diurna festivo y nocturnas festivas: turnos asignados. '
                   'Total horas: turnos más horas extra aprobadas.')
     hoja['A2'].font = fuente(italic=True, size=9, color='666666')
 

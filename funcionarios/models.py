@@ -23,6 +23,12 @@ class Area(Catalogo):
 
 
 class Cargo(Catalogo):
+    jornada_semanal = models.DecimalField(
+        'jornada semanal (horas)', max_digits=4, decimal_places=1, null=True, blank=True, default=42,
+        help_text='Las horas de turno que pasen de esta cantidad en la semana se cuentan como horas extra. '
+                  'Vacío: no se calculan extras por jornada.',
+    )
+
     class Meta(Catalogo.Meta):
         verbose_name = 'cargo'
         verbose_name_plural = 'cargos'

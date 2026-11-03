@@ -10,7 +10,7 @@
 <form method="post" class="formulario" novalidate>
     {% csrf_token %}
     <div style="max-width: 420px">
-        {% include 'includes/campo.html' with campo=form.nombre %}
+        {% for campo in form %}{% include 'includes/campo.html' with campo=campo %}{% endfor %}
     </div>
     <div class="botones-formulario">
         <button type="submit" class="boton boton-primario">Guardar</button>

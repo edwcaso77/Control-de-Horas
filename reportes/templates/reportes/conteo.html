@@ -29,7 +29,8 @@
 </form>
 
 <p class="ayuda">Nocturna de {{ inicio_noche|time:'H:i' }} a {{ fin_noche|time:'H:i' }}. Festivo: domingos y festivos.
-    Horas extra: solicitudes <strong>aprobadas</strong> (tiempo aprobado). Recargos, diurna festivo y nocturnas festivas: turnos asignados (las nocturnas festivas cuentan desde las {{ inicio_noche|time:'g:i a' }} de domingos y festivos). Total horas: turnos más horas extra aprobadas.</p>
+    Horas extra: solicitudes <strong>aprobadas</strong> (tiempo aprobado) y las horas de turno que pasan de la <strong>jornada semanal del cargo</strong>
+    ({% for c in cargos %}{% if c.jornada_semanal %}{{ c }}: {{ c.jornada_semanal|floatformat:"-1" }} h; {% endif %}{% empty %}{% endfor %}se configura en Cargos), contadas desde el lunes. Recargos, diurna festivo y nocturnas festivas: turnos asignados (las nocturnas festivas cuentan desde las {{ inicio_noche|time:'g:i a' }} de domingos y festivos). Total horas: turnos más horas extra aprobadas.</p>
 
 <div class="tabla-contenedor">
     <table class="tabla tabla-conteo">
