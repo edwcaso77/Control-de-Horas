@@ -186,26 +186,56 @@ class SolicitudHoraExtraTests(TestCase):
         self.assertContains(dia, '2.5 h')
         self.assertContains(dia, '<strong>2 h</strong>')
 
-    def test_solo_una_solicitud_por_turno(self, *_):
+    def test_varias_solicitudes_del_mismo_turno_si_no_se_cruzan(self, *_):
+        """La llamaron más de una vez después del turno: cada llamada es una solicitud."""
         self.client.force_login(self.ana.usuario)
-        self._solicitar()
-        respuesta = self.client.post(reverse('horas_extra:solicitar', args=[self.turno_ana.pk]), {
-            'hora_inicio': '16:30', 'hora_fin': '18:00', 'motivo': 'Otra vez', 'administrador': self.admin.pk,
-        }, follow=True)
-        self.assertContains(respuesta, 'Solo se puede solicitar una vez')
-        self.assertEqual(SolicitudHoraExtra.objects.count(), 1)
-        # Tampoco se puede abrir el formulario de nuevo.
-        self.assertRedirects(
-            self.client.get(reverse('horas_extra:solicitar', args=[self.turno_ana.pk])),
-            reverse('calendario:dia', args=[2026, 10, 20]),
-        )
+        self._solicitar()  # 14:00 – 16:30
+        respuesta = self._solicitar(hora_inicio='19:00', hora_fin='20:30', motivo='La llamaron otra vez')
+        self.assertRedirects(respuesta, reverse('calendario:dia', args=[2026, 10, 20]))
+        self.assertEqual(SolicitudHoraExtra.objects.filter(turno=self.turno_ana).count(), 2)
 
-    def test_el_dia_cambia_el_boton_cuando_ya_se_solicito(self, *_):
-        self.client.force_login(self.ana.usuario)
-        self._solicitar()
+        # El día sigue ofreciendo el botón y muestra las dos.
         dia = self.client.get(reverse('calendario:dia', args=[2026, 10, 20]))
-        self.assertContains(dia, 'Hora extra ya solicitada')
-        self.assertNotContains(dia, reverse('horas_extra:solicitar', args=[self.turno_ana.pk]))
+        self.assertContains(dia, reverse('horas_extra:solicitar', args=[self.turno_ana.pk]))
+        self.assertEqual(len(dia.context['mis_solicitudes']), 2)
+        # El formulario muestra lo que ya pidió ese día.
+        formulario = self.client.get(reverse('horas_extra:solicitar', args=[self.turno_ana.pk]))
+        self.assertContains(formulario, 'Ya solicitó hora extra')
+        self.assertContains(formulario, '19:00 – 20:30')
+
+    def test_no_se_puede_cruzar_con_otra_solicitud(self, *_):
+        self.client.force_login(self.ana.usuario)
+        self._solicitar()  # 14:00 – 16:30
+        respuesta = self._solicitar(hora_inicio='16:00', hora_fin='18:00')
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertContains(respuesta, 'Se cruza con otra solicitud de hora extra')
+        # Seguida (empieza justo cuando termina la otra) sí se puede.
+        self._solicitar(hora_inicio='16:30', hora_fin='18:00')
+        self.assertEqual(SolicitudHoraExtra.objects.count(), 2)
+
+    def test_no_se_puede_cruzar_con_el_turno(self, *_):
+        self.client.force_login(self.ana.usuario)
+        respuesta = self._solicitar(hora_inicio='13:00', hora_fin='15:00')  # el turno C1 va de 05:00 a 14:00
+        self.assertContains(respuesta, 'Se cruza con su turno C1')
+        self.assertFalse(SolicitudHoraExtra.objects.exists())
+
+    def test_cruce_que_pasa_la_medianoche(self, *_):
+        self.client.force_login(self.ana.usuario)
+        self._solicitar(hora_inicio='22:00', hora_fin='02:00')
+        # Turno del día siguiente sin solicitudes: una sin turno del 21 a la 01:00 se cruza con la del 20.
+        respuesta = self.client.post(reverse('horas_extra:solicitar_sin_turno'), {
+            'fecha': '2026-10-21', 'hora_inicio': '01:00', 'hora_fin': '03:00', 'motivo': 'Llamada', 'administrador': self.admin.pk,
+        })
+        self.assertContains(respuesta, 'Se cruza con otra solicitud de hora extra del 20/10/2026')
+        self.assertEqual(SolicitudHoraExtra.objects.count(), 1)
+
+    def test_turno_y_luego_sin_turno_el_mismo_dia(self, *_):
+        self.client.force_login(self.ana.usuario)
+        self._solicitar()  # 14:00 – 16:30 desde el turno
+        self.client.post(reverse('horas_extra:solicitar_sin_turno'), {
+            'fecha': '2026-10-20', 'hora_inicio': '21:00', 'hora_fin': '22:00', 'motivo': 'Otra llamada', 'administrador': self.admin.pk,
+        })
+        self.assertEqual(SolicitudHoraExtra.objects.filter(fecha=datetime.date(2026, 10, 20)).count(), 2)
 
     def test_al_cancelar_se_puede_volver_a_solicitar(self, *_):
         self.client.force_login(self.ana.usuario)
@@ -214,18 +244,34 @@ class SolicitudHoraExtraTests(TestCase):
         self._solicitar()
         self.assertEqual(SolicitudHoraExtra.objects.count(), 1)
 
-    def test_rechazada_no_se_puede_volver_a_solicitar(self, *_):
+    def test_rechazada_se_puede_volver_a_solicitar(self, *_):
         self.client.force_login(self.ana.usuario)
         self._solicitar()
         SolicitudHoraExtra.objects.update(estado=SolicitudHoraExtra.Estado.RECHAZADA)
-        self._solicitar()
-        self.assertEqual(SolicitudHoraExtra.objects.count(), 1)
+        self._solicitar()  # mismo horario: la rechazada no cuenta para el cruce
+        self.assertEqual(SolicitudHoraExtra.objects.count(), 2)
+
+    def test_administrador_no_aprueba_un_tiempo_que_se_cruza(self, *_):
+        self.client.force_login(self.ana.usuario)
+        self._solicitar()  # 14:00 – 16:30
+        self._solicitar(hora_inicio='18:00', hora_fin='19:00')
+        segunda = SolicitudHoraExtra.objects.get(hora_inicio=datetime.time(18))
+        self.client.force_login(self.admin.usuario)
+        url = reverse('horas_extra:revisar', args=[segunda.pk])
+        respuesta = self.client.post(url, {'hora_inicio': '16:00', 'hora_fin': '19:00', 'decision': 'aprobada'})
+        self.assertContains(respuesta, 'Se cruza con otra solicitud')
+        segunda.refresh_from_db()
+        self.assertEqual(segunda.estado, 'pendiente')
+        # Rechazarla sí se puede aunque el tiempo escrito se cruce.
+        self.client.post(url, {'hora_inicio': '16:00', 'hora_fin': '19:00', 'decision': 'rechazada'})
+        segunda.refresh_from_db()
+        self.assertEqual(segunda.estado, 'rechazada')
 
     def test_el_formulario_tiene_ventana_de_confirmacion(self, *_):
         self.client.force_login(self.ana.usuario)
         formulario = self.client.get(reverse('horas_extra:solicitar', args=[self.turno_ana.pk]))
         self.assertContains(formulario, 'id="confirmar-solicitud"')
-        self.assertContains(formulario, 'Solo se puede solicitar <strong>una vez</strong>')
+        self.assertContains(formulario, 'Cada solicitud debe ser de un tiempo')
 
 @mock.patch('horas_extra.views.timezone.localdate', return_value=HOY)
 @mock.patch('calendario.views.timezone.localdate', return_value=HOY)
@@ -333,13 +379,14 @@ class HoraExtraSinTurnoTests(TestCase):
         self.assertIn(solicitud, self.client.get(reverse('horas_extra:lista')).context['solicitudes'])
         self.assertEqual(self.client.get(reverse('horas_extra:revisar', args=[solicitud.pk])).status_code, 200)
 
-    def test_solo_una_vez_por_dia(self, *_):
+    def test_varias_el_mismo_dia_si_no_se_cruzan(self, *_):
         self.client.force_login(self.ana.usuario)
-        self._solicitar()
+        self._solicitar()  # 08:00 – 12:00
         self._solicitar(hora_inicio='14:00', hora_fin='16:00')
-        self.assertEqual(SolicitudHoraExtra.objects.count(), 1)
+        self._solicitar(hora_inicio='11:00', hora_fin='13:00')  # se cruza con la primera
+        self.assertEqual(SolicitudHoraExtra.objects.count(), 2)
         dia = self.client.get(reverse('calendario:dia', args=[2026, 10, 18]))
-        self.assertNotContains(dia, 'Solicitar hora extra sin turno')
+        self.assertContains(dia, 'Solicitar hora extra sin turno')
 
     def test_no_puede_ser_un_dia_futuro(self, *_):
         self.client.force_login(self.ana.usuario)

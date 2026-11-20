@@ -115,6 +115,37 @@ class SolicitudHoraExtra(models.Model):
         return self.administrador.nombre_completo if self.administrador else self.autorizado_por
 
     @classmethod
+    def buscar_cruce(cls, funcionario, fecha, inicio, fin, excluir_pk=None):
+        """Mensaje de error si el tiempo [inicio, fin) del día «fecha» se cruza con otra solicitud del funcionario
+        (que no esté rechazada) o con uno de sus turnos de horario fijo. None si no se cruza.
+        Un funcionario puede tener varias solicitudes el mismo día (lo llaman más de una vez), pero no del mismo tiempo."""
+        from reportes.clasificacion import intervalo, intervalos_de_turno
+
+        desde, hasta = intervalo(fecha, inicio, fin)
+        # El día anterior y el siguiente también, por los tramos que pasan la medianoche.
+        rango = (fecha - datetime.timedelta(days=1), fecha + datetime.timedelta(days=1))
+
+        otras = cls.objects.filter(funcionario=funcionario, fecha__range=rango).exclude(estado=cls.Estado.RECHAZADA)
+        if excluir_pk is not None:
+            otras = otras.exclude(pk=excluir_pk)
+        for otra in otras.order_by('fecha', 'hora_inicio'):
+            otra_desde, otra_hasta = intervalo(otra.fecha, otra.hora_inicio, otra.hora_fin)
+            if desde < otra_hasta and otra_desde < hasta:
+                return (f'Se cruza con otra solicitud de hora extra del {otra.fecha:%d/%m/%Y} ({otra.horario}, '
+                        f'{otra.get_estado_display().lower()}). Cada solicitud debe ser de un tiempo distinto.')
+
+        # Los turnos de horas variables (disponibilidad, extramural) no se revisan: durante ellos lo pueden llamar.
+        turnos = AsignacionTurno.objects.filter(
+            funcionario=funcionario, fecha__range=rango, tipo_turno__horas_variables=False,
+        ).select_related('tipo_turno').order_by('fecha')
+        for turno in turnos:
+            for turno_desde, turno_hasta in intervalos_de_turno(turno):
+                if desde < turno_hasta and turno_desde < hasta:
+                    return (f'Se cruza con su turno {turno.etiqueta} del {turno.fecha:%d/%m/%Y} ({turno.horario}). '
+                            'La hora extra es el tiempo trabajado fuera del turno.')
+        return None
+
+    @classmethod
     def visibles_para(cls, usuario):
         """Solicitudes que puede ver y revisar un administrador: las dirigidas a él y las antiguas sin administrador.
         El superusuario ve todas."""

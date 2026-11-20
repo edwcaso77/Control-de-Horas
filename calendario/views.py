@@ -62,8 +62,6 @@ def dia(request, anio, mes, dia):
     mis_solicitudes = list(
         SolicitudHoraExtra.objects.filter(funcionario__usuario=request.user, fecha=fecha).select_related('turno__tipo_turno')
     )
-    # Turnos propios que ya tienen hora extra solicitada: solo se puede pedir una vez por turno.
-    turnos_con_solicitud = {s.turno_id for s in mis_solicitudes}
     return render(request, 'calendario/dia.html', {
         'fecha': fecha,
         'festivo': Festivo.objects.filter(fecha=fecha).first(),
@@ -73,8 +71,6 @@ def dia(request, anio, mes, dia):
         # La hora extra se solicita después de trabajarla: hoy o días anteriores.
         'puede_solicitar': fecha <= timezone.localdate(),
         'mis_solicitudes': mis_solicitudes,
-        'turnos_con_solicitud': turnos_con_solicitud,
-        'solicitud_sin_turno': any(s.turno_id is None for s in mis_solicitudes),
         'areas': Area.objects.filter(activo=True) if admin else [],
         'area': area,
     })

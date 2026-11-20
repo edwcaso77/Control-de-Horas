@@ -9,11 +9,23 @@ HORA = forms.TimeInput(attrs={'type': 'time'}, format='%H:%M')
 
 
 class _HorarioForm(forms.ModelForm):
+    # Si es False no se revisa que el tiempo se cruce con turnos u otras solicitudes (al rechazar no hace falta).
+    validar_cruces = True
+
+    def _funcionario_y_fecha(self, datos):
+        return self.instance.funcionario, self.instance.fecha
+
     def clean(self):
         datos = super().clean()
         inicio, fin = datos.get('hora_inicio'), datos.get('hora_fin')
         if inicio and fin and inicio == fin:
             raise ValidationError('La hora de inicio y la de fin no pueden ser iguales.')
+        if inicio and fin and self.validar_cruces:
+            funcionario, fecha = self._funcionario_y_fecha(datos)
+            if funcionario is not None and fecha is not None:
+                cruce = SolicitudHoraExtra.buscar_cruce(funcionario, fecha, inicio, fin, excluir_pk=self.instance.pk)
+                if cruce:
+                    raise ValidationError(cruce)
         return datos
 
 
@@ -29,8 +41,10 @@ class SolicitudForm(_HorarioForm):
             'motivo': forms.Textarea(attrs={'rows': 3}),
         }
 
-    def __init__(self, *args, funcionario=None, **kwargs):
+    def __init__(self, *args, funcionario=None, fecha=None, **kwargs):
         super().__init__(*args, **kwargs)
+        self.funcionario = funcionario
+        self.fecha = fecha
         administradores = Funcionario.objects.filter(es_administrador=True, usuario__is_active=True)
         if funcionario is not None:
             # Nadie se autoriza su propia hora extra.
@@ -41,6 +55,9 @@ class SolicitudForm(_HorarioForm):
         campo.label = 'Administrador que autoriza'
         campo.empty_label = 'Seleccione…'
         campo.help_text = 'Solo este administrador verá y revisará la solicitud.'
+
+    def _funcionario_y_fecha(self, datos):
+        return self.funcionario, self.fecha
 
 
 class SolicitudSinTurnoForm(SolicitudForm):
@@ -63,6 +80,9 @@ class SolicitudSinTurnoForm(SolicitudForm):
             raise ValidationError('La hora extra se solicita después de trabajarla: ese día todavía no ha llegado.')
         return fecha
 
+    def _funcionario_y_fecha(self, datos):
+        return self.funcionario, datos.get('fecha')
+
 
 class RevisionForm(_HorarioForm):
     """Lo que revisa el administrador: puede corregir el horario y dejar un comentario."""
@@ -75,3 +95,7 @@ class RevisionForm(_HorarioForm):
             'hora_fin': HORA,
             'comentario': forms.Textarea(attrs={'rows': 3}),
         }
+
+    def __init__(self, *args, validar_cruces=True, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.validar_cruces = validar_cruces

@@ -25,7 +25,20 @@
     </div>
 {% else %}
     <p class="ayuda">Para horas trabajadas en un día <strong>sin turno asignado</strong>, por ejemplo un domingo o festivo
-        en que le pidieron trabajar. Si el tiempo fue a continuación de un turno, solicítelo desde ese turno en el calendario.</p>
+        en que le pidieron trabajar, o si lo llamaron otra vez después de salir. Si el tiempo fue a continuación de un turno,
+        solicítelo desde ese turno en el calendario.</p>
+{% endif %}
+
+{% if del_dia %}
+    <div class="mensaje solicitudes-del-dia">
+        <strong>Ya solicitó hora extra el {{ fecha|date:'j \d\e F' }}:</strong>
+        <ul>
+            {% for s in del_dia %}
+                <li>{{ s.horario_solicitado }} ({{ s.horas_solicitadas_texto }}) · {{ s.get_estado_display }}</li>
+            {% endfor %}
+        </ul>
+        <small class="ayuda">Puede pedir otra si lo llamaron de nuevo, pero el horario no se puede cruzar con estas.</small>
+    </div>
 {% endif %}
 
 <form method="post" class="formulario" id="formulario-solicitud" novalidate>
@@ -56,8 +69,8 @@
 
 <dialog class="ventana-confirmar" id="confirmar-solicitud" aria-labelledby="confirmar-titulo">
     <h2 id="confirmar-titulo">¿Está seguro?</h2>
-    <p class="aviso-una-vez">Solo se puede solicitar <strong>una vez</strong> la hora extra de {% if turno %}este turno{% else %}este día{% endif %}.
-        Revise que los datos estén bien antes de enviar.</p>
+    <p class="aviso-una-vez">Revise que los datos estén bien antes de enviar. Cada solicitud debe ser de un tiempo
+        <strong>distinto</strong>: no se puede cruzar con su turno ni con otras solicitudes.</p>
     <dl class="datos-solicitud">
         {% if turno %}<dt>Turno</dt><dd>{{ turno.etiqueta }} · {{ turno.fecha|date:'j \d\e F' }}</dd>
         {% else %}<dt>Día</dt><dd id="confirmar-fecha"></dd>{% endif %}

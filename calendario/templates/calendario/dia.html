@@ -60,9 +60,7 @@
                         <td>{{ a.funcionario.area|default:"—" }}</td>
                         <td>
                             {% if a.funcionario.usuario_id == request.user.pk %}
-                                {% if a.pk in turnos_con_solicitud %}
-                                    <span class="etiqueta etiqueta-pendiente">Hora extra ya solicitada</span>
-                                {% elif puede_solicitar %}
+                                {% if puede_solicitar %}
                                     <a class="boton boton-pequeno boton-verde" href="{% url 'horas_extra:solicitar' a.pk %}">Solicitar hora extra</a>
                                 {% else %}
                                     <small class="ayuda" title="La hora extra se solicita después de trabajarla">Hora extra: después del turno</small>
@@ -76,10 +74,10 @@
     </div>
 {% endif %}
 
-{% if puede_solicitar and not solicitud_sin_turno %}
+{% if puede_solicitar %}
     <p class="hora-extra-sin-turno">
         <a class="boton boton-pequeno" href="{% url 'horas_extra:solicitar_sin_turno' %}?fecha={{ fecha|date:'Y-m-d' }}">Solicitar hora extra sin turno</a>
-        <small class="ayuda">Si trabajó este día sin tener turno asignado (por ejemplo, le pidieron venir un domingo).</small>
+        <small class="ayuda">Si trabajó este día sin tener turno asignado (por ejemplo, le pidieron venir un domingo). Puede hacer varias solicitudes el mismo día si lo llamaron más de una vez.</small>
     </p>
 {% endif %}
 

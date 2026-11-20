@@ -18,9 +18,15 @@ def _volver_al_dia(fecha):
     return redirect('calendario:dia', anio=fecha.year, mes=fecha.month, dia=fecha.day)
 
 
+def _solicitudes_del_dia(funcionario, fecha):
+    """Lo que el funcionario ya pidió ese día, para mostrarlo en el formulario y no repetirlo."""
+    return SolicitudHoraExtra.objects.filter(funcionario=funcionario, fecha=fecha).order_by('hora_inicio')
+
+
 @login_required
 def solicitar(request, turno_id):
-    """El funcionario solicita hora extra sobre uno de sus turnos ya trabajados (hoy o días anteriores)."""
+    """El funcionario solicita hora extra sobre uno de sus turnos ya trabajados (hoy o días anteriores).
+    Puede hacer varias solicitudes del mismo turno (lo llaman más de una vez), siempre que el tiempo no se cruce."""
     turno = get_object_or_404(
         AsignacionTurno.objects.select_related('tipo_turno', 'funcionario'),
         pk=turno_id, funcionario__usuario=request.user,
@@ -28,13 +34,12 @@ def solicitar(request, turno_id):
     if turno.fecha > timezone.localdate():
         messages.error(request, 'La hora extra se solicita después de trabajarla: este día todavía no ha llegado.')
         return _volver_al_dia(turno.fecha)
-    if turno.solicitudes_hora_extra.exists():
-        messages.error(request, 'Ya solicitó hora extra para este turno. Solo se puede solicitar una vez.')
-        return _volver_al_dia(turno.fecha)
 
     # Se propone que la hora extra empiece cuando termina el turno.
     fin_turno = turno.hora_fin or turno.tipo_turno.hora_fin_ultimo_bloque
-    form = SolicitudForm(request.POST or None, initial={'hora_inicio': fin_turno}, funcionario=turno.funcionario)
+    form = SolicitudForm(
+        request.POST or None, initial={'hora_inicio': fin_turno}, funcionario=turno.funcionario, fecha=turno.fecha,
+    )
     if form.is_valid():
         solicitud = form.save(commit=False)
         solicitud.funcionario = turno.funcionario
@@ -43,12 +48,15 @@ def solicitar(request, turno_id):
         solicitud.save()
         messages.success(request, f'Solicitud de hora extra enviada ({solicitud.horas_texto}). El administrador la revisará.')
         return _volver_al_dia(turno.fecha)
-    return render(request, 'horas_extra/solicitar.html', {'form': form, 'turno': turno})
+    return render(request, 'horas_extra/solicitar.html', {
+        'form': form, 'turno': turno, 'fecha': turno.fecha, 'del_dia': _solicitudes_del_dia(turno.funcionario, turno.fecha),
+    })
 
 
 @login_required
 def solicitar_sin_turno(request):
-    """El funcionario solicita hora extra de un día en que no tenía turno (ej.: lo llamaron a trabajar un domingo)."""
+    """El funcionario solicita hora extra fuera de turno (ej.: lo llamaron a trabajar un domingo, o lo llamaron
+    otra vez después de salir). Puede hacer varias el mismo día, siempre que el tiempo no se cruce."""
     funcionario = getattr(request.user, 'funcionario', None)
     if funcionario is None:
         raise Http404
@@ -57,17 +65,19 @@ def solicitar_sin_turno(request):
         inicial = datetime.date.fromisoformat(request.GET.get('fecha', ''))
     except ValueError:
         inicial = hoy
-    form = SolicitudSinTurnoForm(request.POST or None, initial={'fecha': min(inicial, hoy)}, funcionario=funcionario, hoy=hoy)
+    fecha = min(inicial, hoy)
+    form = SolicitudSinTurnoForm(request.POST or None, initial={'fecha': fecha}, funcionario=funcionario, hoy=hoy)
     if form.is_valid():
         solicitud = form.save(commit=False)
-        if SolicitudHoraExtra.objects.filter(funcionario=funcionario, fecha=solicitud.fecha, turno__isnull=True).exists():
-            messages.error(request, 'Ya solicitó hora extra sin turno para ese día. Solo se puede solicitar una vez.')
-            return _volver_al_dia(solicitud.fecha)
         solicitud.funcionario = funcionario
         solicitud.save()
         messages.success(request, f'Solicitud de hora extra enviada ({solicitud.horas_texto}). El administrador la revisará.')
         return _volver_al_dia(solicitud.fecha)
-    return render(request, 'horas_extra/solicitar.html', {'form': form, 'turno': None})
+    if form.is_bound and form.cleaned_data.get('fecha'):
+        fecha = form.cleaned_data['fecha']
+    return render(request, 'horas_extra/solicitar.html', {
+        'form': form, 'turno': None, 'fecha': fecha, 'del_dia': _solicitudes_del_dia(funcionario, fecha),
+    })
 
 
 @require_POST
@@ -112,11 +122,14 @@ def revisar(request, pk):
         .select_related('funcionario__cargo', 'funcionario__area', 'turno__tipo_turno', 'administrador'),
         pk=pk,
     )
-    form = RevisionForm(request.POST or None, instance=solicitud)
+    decision = request.POST.get('decision')
+    if request.method == 'POST' and decision not in (SolicitudHoraExtra.Estado.APROBADA, SolicitudHoraExtra.Estado.RECHAZADA):
+        raise Http404
+    # Al rechazar no importa si el tiempo se cruza con otra solicitud o con el turno.
+    form = RevisionForm(
+        request.POST or None, instance=solicitud, validar_cruces=decision != SolicitudHoraExtra.Estado.RECHAZADA,
+    )
     if request.method == 'POST':
-        decision = request.POST.get('decision')
-        if decision not in (SolicitudHoraExtra.Estado.APROBADA, SolicitudHoraExtra.Estado.RECHAZADA):
-            raise Http404
         if form.is_valid():
             solicitud = form.save(commit=False)
             solicitud.estado = decision

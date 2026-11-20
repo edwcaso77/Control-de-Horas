@@ -1,5 +1,4 @@
-// Antes de enviar la solicitud de hora extra se muestra una ventana para confirmar:
-// solo se puede solicitar una vez por turno (o por día, si no es de un turno).
+// Antes de enviar la solicitud de hora extra se muestra una ventana para confirmar los datos.
 (function () {
     const formulario = document.getElementById('formulario-solicitud');
     const ventana = document.getElementById('confirmar-solicitud');
@@ -31,7 +30,7 @@
 
         if (typeof ventana.showModal === 'function') {
             ventana.showModal();
-        } else if (window.confirm('Solo se puede solicitar una vez esta hora extra. ¿Desea enviarla?')) {
+        } else if (window.confirm('¿Desea enviar esta solicitud de hora extra?')) {
             confirmada = true;
             formulario.submit();
         }
