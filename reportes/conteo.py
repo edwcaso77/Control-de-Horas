@@ -29,6 +29,88 @@ def semana_de(fecha):
     return lunes, lunes + datetime.timedelta(days=6)
 
 
+def _ultimo_domingo(anio, mes):
+    """Último domingo del mes: ahí cierra el periodo de liquidación del mes."""
+    siguiente = datetime.date(anio + mes // 12, mes % 12 + 1, 1)
+    ultimo_dia = siguiente - datetime.timedelta(days=1)
+    return ultimo_dia - datetime.timedelta(days=(ultimo_dia.weekday() + 1) % 7)
+
+
+def periodo_de_mes(anio, mes):
+    """Desde y hasta del periodo de liquidación de un mes, por semanas completas de lunes a domingo.
+
+    Cada semana se liquida en el mes en que cae su domingo: si el mes termina a mitad de semana, esos últimos días
+    pasan al mes siguiente. Por ejemplo, noviembre de 2026 va del lunes 26 de octubre al domingo 29 de noviembre, y
+    diciembre de 2026 del lunes 30 de noviembre al domingo 27 de diciembre.
+    """
+    anterior = (anio, mes - 1) if mes > 1 else (anio - 1, 12)
+    return _ultimo_domingo(*anterior) + datetime.timedelta(days=1), _ultimo_domingo(anio, mes)
+
+
+def mes_de_liquidacion(fecha):
+    """(año, mes) en que se liquida el día: el mes del domingo de su semana."""
+    domingo = semana_de(fecha)[1]
+    return domingo.year, domingo.month
+
+
+def conteo_periodo(desde, hasta, area=None, cargo=None):
+    """Total de horas por funcionario entre dos fechas (incluidas).
+
+    Se cuenta semana por semana (de lunes a domingo) para que las horas extra por jornada semanal salgan igual que en
+    el conteo de cada semana; si el periodo empieza o termina a mitad de semana, solo suman los días dentro del periodo.
+    Devuelve (renglones, total_general); cada renglón es {'funcionario', 'seccion', 'horas'}.
+    """
+    totales = {}
+    lunes = semana_de(desde)[0]
+    while lunes <= hasta:
+        for fila in conteo_semana(lunes, area, cargo)[0]:
+            if desde <= fila['fecha'] <= hasta:
+                horas = totales.setdefault(fila['funcionario'], dict.fromkeys(CLAVES, 0.0))
+                for clave in CLAVES:
+                    horas[clave] += fila['horas'][clave]
+        lunes += datetime.timedelta(days=7)
+
+    renglones = [
+        {'funcionario': funcionario, 'seccion': funcionario.area.nombre if funcionario.area else '',
+         'horas': {clave: round(valor, 2) for clave, valor in horas.items()}}
+        for funcionario, horas in totales.items()
+    ]
+    renglones.sort(key=lambda r: (r['funcionario'].apellidos, r['funcionario'].nombres))
+    total_general = {clave: round(sum(r['horas'][clave] for r in renglones), 2) for clave in CLAVES}
+    return renglones, total_general
+
+
+def mes_calendario(anio, mes):
+    """Primer y último día del mes."""
+    siguiente = datetime.date(anio + mes // 12, mes % 12 + 1, 1)
+    return datetime.date(anio, mes, 1), siguiente - datetime.timedelta(days=1)
+
+
+def conteo_liquidacion(desde, hasta, anio, mes, area=None, cargo=None):
+    """Totales por funcionario para liquidar un mes.
+
+    Las horas extra y los recargos (todas las columnas menos TOTAL HORAS) suman el periodo desde-hasta, que va por
+    semanas completas (ver periodo_de_mes). TOTAL HORAS suma el mes calendario: del 1 al último día del mes.
+    Devuelve (renglones, total_general) como conteo_periodo.
+    """
+    recargos, _ = conteo_periodo(desde, hasta, area, cargo)
+    del_mes, _ = conteo_periodo(*mes_calendario(anio, mes), area, cargo)
+
+    por_funcionario = {}
+    for renglon in recargos:
+        renglon['horas']['total_horas'] = 0.0
+        por_funcionario[renglon['funcionario']] = renglon
+    for renglon in del_mes:
+        destino = por_funcionario.setdefault(
+            renglon['funcionario'], {**renglon, 'horas': dict.fromkeys(CLAVES, 0.0)},
+        )
+        destino['horas']['total_horas'] = renglon['horas']['total_horas']
+
+    renglones = sorted(por_funcionario.values(), key=lambda r: (r['funcionario'].apellidos, r['funcionario'].nombres))
+    total_general = {clave: round(sum(r['horas'][clave] for r in renglones), 2) for clave in CLAVES}
+    return renglones, total_general
+
+
 def _sumar_extras(fila, horas):
     fila['horas']['extra_diurna'] += horas[DIURNA]
     fila['horas']['extra_nocturna'] += horas[NOCTURNA]

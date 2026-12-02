@@ -8,8 +8,21 @@
 {% block contenido %}
 <header class="encabezado-pagina">
     <h1>Conteo de horas</h1>
-    <a class="boton boton-verde" href="{% url 'reportes:conteo_excel' %}?semana={{ lunes|date:'Y-m-d' }}{% if filtros %}&{{ filtros }}{% endif %}">Descargar Excel</a>
 </header>
+
+<form method="get" action="{% url 'reportes:conteo_excel' %}" class="barra-semana barra-periodo" id="form-periodo">
+    <input type="hidden" name="semana" value="{{ lunes|date:'Y-m-d' }}">
+    {% if area %}<input type="hidden" name="area" value="{{ area.pk }}">{% endif %}
+    {% if cargo %}<input type="hidden" name="cargo" value="{{ cargo.pk }}">{% endif %}
+    <strong>Periodo a liquidar:</strong>
+    <label>Mes <input type="month" name="mes" value="{{ mes }}" id="periodo-mes"></label>
+    <label>Desde <input type="date" name="desde" value="{{ desde|date:'Y-m-d' }}" id="periodo-desde" required></label>
+    <label>Hasta <input type="date" name="hasta" value="{{ hasta|date:'Y-m-d' }}" id="periodo-hasta" required></label>
+    <button type="submit" class="boton boton-verde">Descargar Excel</button>
+</form>
+<p class="ayuda">El Excel trae la semana elegida y la hoja <strong>Total periodo</strong> para liquidar el mes.
+    Horas extra y recargos: entre Desde y Hasta, por semanas completas de lunes a domingo (cada semana va en el mes de su domingo; si el mes termina a mitad de semana, esos días pasan al mes siguiente). Al elegir el mes se proponen esas fechas y se pueden cambiar.
+    <strong>Total horas</strong>: el mes calendario completo, del 1 al último día del mes elegido.</p>
 
 <form method="get" class="barra-semana">
     <a class="boton" href="?semana={{ anterior|date:'Y-m-d' }}{% if filtros %}&{{ filtros }}{% endif %}" aria-label="Semana anterior" title="Semana anterior">&#8249;</a>
@@ -83,6 +96,26 @@
 </div>
 
 <script>
+// Al elegir el mes se proponen las fechas del periodo: del lunes siguiente al último domingo del mes anterior
+// hasta el último domingo del mes (la misma regla de periodo_de_mes en reportes/conteo.py).
+(function () {
+    const mes = document.getElementById('periodo-mes');
+    const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const ultimoDomingo = (anio, m) => {  // m de 1 a 12
+        const d = new Date(anio, m, 0);  // último día del mes
+        d.setDate(d.getDate() - d.getDay());
+        return d;
+    };
+    mes.addEventListener('change', () => {
+        if (!mes.value) return;
+        const [anio, m] = mes.value.split('-').map(Number);
+        const desde = ultimoDomingo(anio, m - 1);  // new Date(anio, 0, 0) es el 31 de diciembre anterior
+        desde.setDate(desde.getDate() + 1);
+        document.getElementById('periodo-desde').value = iso(desde);
+        document.getElementById('periodo-hasta').value = iso(ultimoDomingo(anio, m));
+    });
+})();
+
 // Cada funcionario muestra solo su total; el detalle por día se despliega al hacer clic.
 (function () {
     const grupos = document.querySelectorAll('.grupo-funcionario');

@@ -11,7 +11,7 @@ from horas_extra.models import SolicitudHoraExtra
 from turnos.models import AsignacionTurno, TipoTurno
 
 from .clasificacion import DIURNA, DIURNA_FESTIVA, NOCTURNA, NOCTURNA_FESTIVA, clasificar, intervalo
-from .conteo import conteo_semana, semana_de
+from .conteo import conteo_liquidacion, conteo_periodo, conteo_semana, mes_de_liquidacion, periodo_de_mes, semana_de
 
 # Semana del lunes 12 (festivo, Día de la Raza) al domingo 18 de octubre de 2026.
 LUNES = datetime.date(2026, 10, 12)
@@ -118,7 +118,7 @@ class ConteoSemanaTests(TestCase):
         self.client.force_login(self.admin.usuario)
         pagina = self.client.get(reverse('reportes:conteo'), {'semana': '2026-10-15', 'cargo': medico.pk})
         self.assertEqual([grupo['funcionario'] for grupo in pagina.context['grupos']], [sofia])
-        self.assertContains(pagina, f'excel/?semana=2026-10-12&cargo={medico.pk}')  # el Excel sale con el mismo filtro
+        self.assertContains(pagina, f'<input type="hidden" name="cargo" value="{medico.pk}">')  # el Excel sale con el mismo filtro
         archivo = self.client.get(reverse('reportes:conteo_excel'), {'semana': '2026-10-15', 'cargo': medico.pk})
         self.assertTrue(load_workbook(io.BytesIO(archivo.content))['Conteo de horas']['A1'].value.endswith(' · Médico'))
 
@@ -197,3 +197,95 @@ class ConteoSemanaTests(TestCase):
         self.assertEqual(totales['A4'].value, 'Ana Pérez')
         self.assertEqual(totales['K4'].value, "=SUMIF('Conteo de horas'!$B$5:$B$5,$A4,'Conteo de horas'!M$5:M$5)")
         self.assertEqual(totales['K5'].value, '=SUM(K4:K4)')
+
+
+# Noviembre de 2026 termina el lunes 30: ese día se liquida en diciembre.
+DOMINGO_29_NOV = datetime.date(2026, 11, 29)
+LUNES_30_NOV = datetime.date(2026, 11, 30)
+
+
+class PeriodoTests(TestCase):
+    def setUp(self):
+        self.admin = crear_funcionario('1000', es_administrador=True, nombres='Admin', apellidos='Zuluaga')
+        self.ana = crear_funcionario('2000', nombres='Ana', apellidos='Pérez')
+        self.c1 = TipoTurno.objects.create(nombre='Ala A', abreviatura='C1', hora_inicio=hora(5), hora_fin=hora(14))
+
+    def test_el_mes_se_liquida_por_semanas_completas(self):
+        self.assertEqual(periodo_de_mes(2026, 11), (datetime.date(2026, 10, 26), DOMINGO_29_NOV))
+        self.assertEqual(periodo_de_mes(2026, 12), (LUNES_30_NOV, datetime.date(2026, 12, 27)))
+        self.assertEqual(periodo_de_mes(2027, 1), (datetime.date(2026, 12, 28), datetime.date(2027, 1, 31)))
+        self.assertEqual(periodo_de_mes(2026, 5)[1], datetime.date(2026, 5, 31))  # mayo termina en domingo
+        self.assertEqual(mes_de_liquidacion(LUNES_30_NOV), (2026, 12))
+        self.assertEqual(mes_de_liquidacion(DOMINGO_29_NOV), (2026, 11))
+        self.assertEqual(mes_de_liquidacion(datetime.date(2026, 10, 31)), (2026, 11))  # sábado de la semana que termina en noviembre
+
+    def test_los_dias_despues_del_ultimo_domingo_pasan_al_mes_siguiente(self):
+        AsignacionTurno.objects.create(funcionario=self.ana, fecha=DOMINGO_29_NOV, tipo_turno=self.c1)
+        AsignacionTurno.objects.create(funcionario=self.ana, fecha=LUNES_30_NOV, tipo_turno=self.c1)
+        AsignacionTurno.objects.create(funcionario=self.ana, fecha=datetime.date(2026, 12, 28), tipo_turno=self.c1)
+
+        noviembre, total = conteo_periodo(*periodo_de_mes(2026, 11))
+        self.assertEqual([r['funcionario'] for r in noviembre], [self.ana])
+        self.assertEqual(noviembre[0]['horas']['total_horas'], 9)  # solo el domingo 29
+        self.assertEqual(noviembre[0]['horas']['diurna_festivo'], 8)
+        self.assertEqual(total['total_horas'], 9)
+
+        diciembre, _ = conteo_periodo(*periodo_de_mes(2026, 12))
+        self.assertEqual(diciembre[0]['horas']['total_horas'], 9)  # el lunes 30 de noviembre; el 28 de diciembre va a enero
+        self.assertEqual(diciembre[0]['horas']['recargo_nocturno'], 1)
+
+    def test_extra_por_jornada_con_la_semana_completa_aunque_el_periodo_la_corte(self):
+        enfermero = Cargo.objects.create(nombre='Enfermero Profesional', jornada_semanal=42)
+        luis = crear_funcionario('3000', nombres='Luis', cargo=enfermero.pk)
+        # Martes 24 a sábado 28 de noviembre C1 (5 × 9 = 45 h): el sábado de 11:00 a 14:00 es extra.
+        for dia in range(24, 29):
+            AsignacionTurno.objects.create(funcionario=luis, fecha=datetime.date(2026, 11, dia), tipo_turno=self.c1)
+        renglones, _ = conteo_periodo(datetime.date(2026, 11, 28), datetime.date(2026, 12, 5))
+        self.assertEqual(renglones[0]['horas']['extra_diurna'], 3)
+        self.assertEqual(renglones[0]['horas']['total_horas'], 9)
+
+    def test_pantalla_propone_el_periodo_y_excel_lo_suma(self):
+        AsignacionTurno.objects.create(funcionario=self.ana, fecha=DOMINGO_29_NOV, tipo_turno=self.c1)
+        AsignacionTurno.objects.create(funcionario=self.ana, fecha=LUNES_30_NOV, tipo_turno=self.c1)
+        AsignacionTurno.objects.create(funcionario=self.ana, fecha=datetime.date(2026, 12, 2), tipo_turno=self.c1)
+        self.client.force_login(self.admin.usuario)
+
+        pagina = self.client.get(reverse('reportes:conteo'), {'semana': '2026-12-02'})
+        self.assertEqual((pagina.context['mes'], pagina.context['desde'], pagina.context['hasta']),
+                         ('2026-12', LUNES_30_NOV, datetime.date(2026, 12, 27)))
+        self.assertContains(pagina, 'name="desde" value="2026-11-30"')
+
+        # Sin fechas: el periodo del mes de la semana elegida. Columna G: recargo nocturno; K: total horas.
+        archivo = self.client.get(reverse('reportes:conteo_excel'), {'semana': '2026-12-02'})
+        hoja = load_workbook(io.BytesIO(archivo.content))['Total periodo']
+        self.assertEqual(hoja['A1'].value, 'Total de horas · horas extra y recargos del 30/11/2026 al 27/12/2026 · '
+                                           'total horas del 01/12/2026 al 31/12/2026')
+        self.assertEqual([c.value for c in hoja[4]][:3], ['NOMBRE', 'SECCION', 'HORA EXTRA DIURNAS'])
+        self.assertEqual((hoja['A5'].value, hoja['B5'].value), ('Ana Pérez', 'Urgencias'))
+        self.assertEqual((hoja['G5'].value, hoja['K5'].value), (2, 9))  # recargo: 30 nov y 2 dic; total: solo 2 dic
+        self.assertEqual(hoja['K6'].value, '=SUM(K5:K5)')
+
+        # El mes propone las fechas; las fechas escritas a mano mandan en los recargos, el total sigue el mes.
+        archivo = self.client.get(reverse('reportes:conteo_excel'), {'semana': '2026-12-02', 'mes': '2026-11'})
+        hoja = load_workbook(io.BytesIO(archivo.content))['Total periodo']
+        self.assertEqual((hoja['G5'].value, hoja['K5'].value), (0, 18))  # el 29 nov es domingo: va en nocturnas festivas; total: 29 y 30 nov
+        archivo = self.client.get(reverse('reportes:conteo_excel'),
+                                  {'semana': '2026-12-02', 'mes': '2026-11', 'desde': '2026-11-29', 'hasta': '2026-12-02'})
+        hoja = load_workbook(io.BytesIO(archivo.content))['Total periodo']
+        self.assertEqual(hoja['A1'].value, 'Total de horas · horas extra y recargos del 29/11/2026 al 02/12/2026 · '
+                                           'total horas del 01/11/2026 al 30/11/2026')
+        self.assertEqual((hoja['G5'].value, hoja['K5'].value), (2, 18))
+
+    def test_total_horas_por_mes_calendario_y_recargos_por_semanas(self):
+        # El lunes 30 de noviembre: su recargo va en diciembre, pero sus horas suman en el total de noviembre.
+        AsignacionTurno.objects.create(funcionario=self.ana, fecha=LUNES_30_NOV, tipo_turno=self.c1)
+        # El lunes 26 de octubre: su recargo va en noviembre, sus horas en el total de octubre.
+        AsignacionTurno.objects.create(funcionario=self.ana, fecha=datetime.date(2026, 10, 26), tipo_turno=self.c1)
+
+        noviembre, total = conteo_liquidacion(*periodo_de_mes(2026, 11), 2026, 11)
+        self.assertEqual(noviembre[0]['horas']['recargo_nocturno'], 1)  # 26 oct, 05:00 a 06:00
+        self.assertEqual(noviembre[0]['horas']['total_horas'], 9)  # 30 nov
+        self.assertEqual((total['recargo_nocturno'], total['total_horas']), (1, 9))
+
+        diciembre, _ = conteo_liquidacion(*periodo_de_mes(2026, 12), 2026, 12)
+        self.assertEqual((diciembre[0]['horas']['recargo_nocturno'], diciembre[0]['horas']['total_horas']), (1, 0))
