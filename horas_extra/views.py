@@ -56,17 +56,16 @@ def solicitar(request, turno_id):
 @login_required
 def solicitar_sin_turno(request):
     """El funcionario solicita hora extra fuera de turno (ej.: lo llamaron a trabajar un domingo, o lo llamaron
-    otra vez después de salir). Puede hacer varias el mismo día, siempre que el tiempo no se cruce."""
+    otra vez después de salir). Puede ser de un día pasado o futuro, y puede hacer varias el mismo día,
+    siempre que el tiempo no se cruce."""
     funcionario = getattr(request.user, 'funcionario', None)
     if funcionario is None:
         raise Http404
-    hoy = timezone.localdate()
     try:
-        inicial = datetime.date.fromisoformat(request.GET.get('fecha', ''))
+        fecha = datetime.date.fromisoformat(request.GET.get('fecha', ''))
     except ValueError:
-        inicial = hoy
-    fecha = min(inicial, hoy)
-    form = SolicitudSinTurnoForm(request.POST or None, initial={'fecha': fecha}, funcionario=funcionario, hoy=hoy)
+        fecha = timezone.localdate()
+    form = SolicitudSinTurnoForm(request.POST or None, initial={'fecha': fecha}, funcionario=funcionario)
     if form.is_valid():
         solicitud = form.save(commit=False)
         solicitud.funcionario = funcionario

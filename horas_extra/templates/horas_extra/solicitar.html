@@ -24,9 +24,9 @@
         </div>
     </div>
 {% else %}
-    <p class="ayuda">Para horas trabajadas en un día <strong>sin turno asignado</strong>, por ejemplo un domingo o festivo
-        en que le pidieron trabajar, o si lo llamaron otra vez después de salir. Si el tiempo fue a continuación de un turno,
-        solicítelo desde ese turno en el calendario.</p>
+    <p class="ayuda">Para horas en un día <strong>sin turno asignado</strong>, por ejemplo un domingo o festivo
+        en que le pidieron trabajar, o si lo llamaron otra vez después de salir. Puede ser de un día pasado o de uno
+        futuro. Si el tiempo fue a continuación de un turno, solicítelo desde ese turno en el calendario.</p>
 {% endif %}
 
 {% if del_dia %}
@@ -48,7 +48,7 @@
     {% endfor %}
 
     <fieldset class="seccion-formulario">
-        <legend>Tiempo adicional trabajado</legend>
+        <legend>{% if turno %}Tiempo adicional trabajado{% else %}Tiempo adicional{% endif %}</legend>
         {% if not turno %}<div style="max-width: 220px">{% include 'includes/campo.html' with campo=form.fecha %}</div>{% endif %}
         <div class="rejilla">
             {% include 'includes/campo.html' with campo=form.hora_inicio %}

@@ -388,9 +388,20 @@ class HoraExtraSinTurnoTests(TestCase):
         dia = self.client.get(reverse('calendario:dia', args=[2026, 10, 18]))
         self.assertContains(dia, 'Solicitar hora extra sin turno')
 
-    def test_no_puede_ser_un_dia_futuro(self, *_):
+    def test_puede_ser_un_dia_futuro(self, *_):
         self.client.force_login(self.ana.usuario)
-        respuesta = self._solicitar(fecha='2026-10-25')
-        self.assertEqual(respuesta.status_code, 200)
-        self.assertIn('fecha', respuesta.context['form'].errors)
-        self.assertFalse(SolicitudHoraExtra.objects.exists())
+        futuro = datetime.date(2026, 10, 25)
+        self.assertGreater(futuro, HOY)
+        # El día futuro ofrece la solicitud y el formulario lo trae puesto.
+        dia = self.client.get(reverse('calendario:dia', args=[2026, 10, 25]))
+        self.assertContains(dia, reverse('horas_extra:solicitar_sin_turno') + '?fecha=2026-10-25')
+        formulario = self.client.get(reverse('horas_extra:solicitar_sin_turno'), {'fecha': '2026-10-25'})
+        self.assertEqual(formulario.context['form'].initial['fecha'], futuro)
+
+        self.assertRedirects(self._solicitar(fecha='2026-10-25'), reverse('calendario:dia', args=[2026, 10, 25]))
+        self.assertEqual(SolicitudHoraExtra.objects.get().fecha, futuro)
+
+    def test_dia_futuro_que_pasa_la_medianoche(self, *_):
+        self.client.force_login(self.ana.usuario)
+        self._solicitar(fecha='2026-10-25', hora_inicio='22:00', hora_fin='02:00')
+        self.assertEqual(SolicitudHoraExtra.objects.get().horas, 4)
