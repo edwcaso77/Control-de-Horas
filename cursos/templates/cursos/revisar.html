@@ -1,0 +1,41 @@
+{% extends 'base.html' %}
+
+{% block titulo %}Revisar renovación{% endblock %}
+
+{% block contenido %}
+<header class="encabezado-pagina">
+    <h1>Revisar renovación</h1>
+    <a href="{{ volver }}" class="boton">Volver</a>
+</header>
+
+{% include 'cursos/_resumen_curso.html' with funcionario=registro.funcionario curso=registro.curso %}
+
+<form method="post" class="formulario" novalidate>
+    {% csrf_token %}
+    <input type="hidden" name="siguiente" value="{{ siguiente }}">
+    {% for error in form.non_field_errors %}<div class="mensaje mensaje-error">{{ error }}</div>{% endfor %}
+
+    <div class="tiempo-solicitado">
+        <span class="tiempo-etiqueta">Registró el funcionario</span>
+        <strong>{{ registro.fecha_inicio|date:'d/m/Y' }} al {{ registro.fecha_terminacion|date:'d/m/Y' }}</strong>
+        <small class="ayuda">el {{ registro.creado|date:'d/m/Y H:i' }}</small>
+    </div>
+
+    <fieldset class="seccion-formulario">
+        <legend>Fechas aprobadas</legend>
+        <p class="ayuda">Compárelas con el certificado en físico y corríjalas si no coinciden.</p>
+        <div class="rejilla" style="max-width: 560px">
+            {% include 'includes/campo.html' with campo=form.fecha_inicio %}
+            {% include 'includes/campo.html' with campo=form.fecha_terminacion %}
+        </div>
+        <div style="max-width: 560px">{% include 'includes/campo.html' with campo=form.comentario %}</div>
+    </fieldset>
+
+    <div class="botones-formulario">
+        <button type="submit" name="decision" value="aprobado" class="boton boton-verde">Aprobar</button>
+        <button type="submit" name="decision" value="rechazado" class="boton boton-peligro"
+                onclick="return confirm('¿Rechazar esta renovación? El funcionario verá el comentario.')">Rechazar</button>
+        <a href="{{ volver }}" class="boton">Cancelar</a>
+    </div>
+</form>
+{% endblock %}

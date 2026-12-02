@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{% block titulo %}Inicio{% endblock %} · Control de Horas</title>
     <link rel="icon" type="image/png" href="{% static 'img/icono.png' %}">
-    <link rel="stylesheet" href="{% static 'css/base.css' %}?v=3">
+    <link rel="stylesheet" href="{% static 'css/base.css' %}?v=6">
     {% block estilos %}{% endblock %}
 </head>
 <body>
@@ -20,6 +20,7 @@
         <nav class="menu">
             <a href="{% url 'calendario:mes' %}" class="{% if app == 'calendario' and vista != 'festivos' %}activo{% endif %}">Calendario</a>
             <a href="{% url 'horas_extra:solicitar_sin_turno' %}" class="{% if vista == 'solicitar_sin_turno' %}activo{% endif %}">Solicitar hora extra</a>
+            <a href="{% url 'cursos:mis_cursos' %}" class="{% if vista == 'mis_cursos' or vista == 'renovar' %}activo{% endif %}">Mis cursos{% if avisos_cursos %} <span class="contador-menu" title="Cursos vencidos o por vencer">{{ avisos_cursos|length }}</span>{% endif %}</a>
 
             {% if es_admin %}
                 <span class="menu-titulo">Administración</span>
@@ -29,6 +30,8 @@
                    class="{% if app == 'horas_extra' %}activo{% endif %}">Horas extra{% if solicitudes_pendientes %} <span class="contador-menu" title="Solicitudes pendientes">{{ solicitudes_pendientes }}</span>{% endif %}</a>
                 <a href="{% url 'reportes:conteo' %}"
                    class="{% if app == 'reportes' %}activo{% endif %}">Conteo de horas</a>
+                <a href="{% url 'cursos:seguimiento' %}"
+                   class="{% if app == 'cursos' and vista != 'mis_cursos' and vista != 'renovar' %}activo{% endif %}">Cursos{% if renovaciones_pendientes %} <span class="contador-menu" title="Renovaciones por revisar">{{ renovaciones_pendientes }}</span>{% endif %}</a>
                 <a href="{% url 'funcionarios:lista' %}"
                    class="{% if app == 'funcionarios' and not tipo and vista != 'ingresos' %}activo{% endif %}">Funcionarios</a>
                 <a href="{% url 'funcionarios:catalogo' 'cargos' %}"
@@ -61,6 +64,20 @@
                 {% for mensaje in messages %}
                     <div class="mensaje mensaje-{{ mensaje.tags }}">{{ mensaje }}</div>
                 {% endfor %}
+            </div>
+        {% endif %}
+
+        {% if avisos_cursos %}
+            <div class="aviso-cursos aviso-cursos-{{ aviso_cursos_color }}" role="alert">
+                <div>
+                    <strong>{% if aviso_cursos_color == 'rojo' %}Tiene cursos vencidos o por vencer{% else %}Pronto se le vence un curso{% endif %}</strong>
+                    <ul>
+                        {% for a in avisos_cursos %}
+                            <li>{{ a.curso.nombre }}: <span class="semaforo semaforo-{{ a.color }}{% if a.nivel == 'urgente' or a.nivel == 'vencido' %} semaforo-fuerte{% endif %}">{{ a.texto }}</span>{% if a.pendiente %} <small class="ayuda">(renovación en revisión)</small>{% endif %}</li>
+                        {% endfor %}
+                    </ul>
+                </div>
+                {% if request.resolver_match.url_name != 'mis_cursos' %}<a class="boton boton-pequeno" href="{% url 'cursos:mis_cursos' %}">Ver mis cursos</a>{% endif %}
             </div>
         {% endif %}
 

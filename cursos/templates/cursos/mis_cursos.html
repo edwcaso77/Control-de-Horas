@@ -1,0 +1,62 @@
+{% extends 'base.html' %}
+
+{% block titulo %}Mis cursos{% endblock %}
+
+{% block contenido %}
+<header class="encabezado-pagina">
+    <h1>Mis cursos</h1>
+</header>
+
+<p class="ayuda">Los cursos de formación continua que le pide su cargo{% if funcionario.cargo %} ({{ funcionario.cargo }}){% endif %}.
+    Se le avisa en <span class="semaforo semaforo-verde">verde</span> cuando faltan {{ dias_verde }} días para que se venza,
+    y en <span class="semaforo semaforo-rojo">rojo</span> cuando faltan {{ dias_rojo }} días y otra vez a los {{ dias_urgente }} días.
+    Cuando lo renueve, registre las fechas del certificado nuevo y llévelo al administrador.</p>
+
+<div class="tabla-contenedor">
+    <table class="tabla tabla-cursos">
+        <thead>
+            <tr>
+                <th>Curso</th>
+                <th>Inicio</th>
+                <th>Vence</th>
+                <th>Estado</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for e in estados %}
+                <tr class="curso-{{ e.color }}">
+                    <td><strong>{{ e.curso.nombre }}</strong>
+                        {% if not e.requerido %}<br><small class="ayuda">Su cargo no lo pide</small>{% endif %}</td>
+                    <td>{{ e.vigente.fecha_inicio|date:'d/m/Y'|default:"—" }}</td>
+                    <td>{% if e.vigente %}{{ e.vigente.fecha_terminacion|date:'d/m/Y'|default:"No se vence" }}{% else %}—{% endif %}</td>
+                    <td><span class="semaforo semaforo-{{ e.color }}{% if e.nivel == 'urgente' or e.nivel == 'vencido' %} semaforo-fuerte{% endif %}">{{ e.texto }}</span></td>
+                    <td>
+                        {% if e.pendiente %}
+                            <div class="renovacion-pendiente">
+                                <span class="etiqueta etiqueta-pendiente">Renovación en revisión</span>
+                                <small class="ayuda">Hasta {{ e.pendiente.fecha_terminacion|date:'d/m/Y' }}</small>
+                                <form method="post" action="{% url 'cursos:cancelar_renovacion' e.pendiente.pk %}">
+                                    {% csrf_token %}
+                                    <button type="submit" class="boton boton-pequeno boton-peligro">Cancelar</button>
+                                </form>
+                            </div>
+                        {% elif e.nivel != 'no_vence' %}
+                            {% if e.rechazado %}
+                                <div class="renovacion-rechazada">
+                                    <span class="etiqueta etiqueta-rechazada">Renovación rechazada</span>
+                                    {% if e.rechazado.comentario %}<small class="ayuda">«{{ e.rechazado.comentario }}»</small>{% endif %}
+                                </div>
+                            {% endif %}
+                            <a class="boton boton-pequeno{% if e.color == 'rojo' %} boton-primario{% endif %}" href="{% url 'cursos:renovar' e.curso.pk %}">
+                                {% if e.vigente %}Registrar renovación{% else %}Registrar curso{% endif %}</a>
+                        {% endif %}
+                    </td>
+                </tr>
+            {% empty %}
+                <tr><td colspan="5" class="vacio">Su cargo no tiene cursos de formación continua registrados.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}

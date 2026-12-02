@@ -1,0 +1,44 @@
+{% extends 'base.html' %}
+
+{% block titulo %}Importar cursos{% endblock %}
+
+{% block contenido %}
+<header class="encabezado-pagina">
+    <h1>Importar cursos desde Excel</h1>
+    <a href="{% url 'cursos:lista' %}" class="boton">Volver a cursos</a>
+</header>
+
+<ol class="pasos-importar">
+    <li>Suba el Excel de gestión humana que tiene la hoja <strong>«{{ hoja }}»</strong>.</li>
+    <li>Se crean los cursos que falten y se cargan las fechas de inicio y terminación de cada funcionario.
+        Al funcionario se le busca por su nombre o por la cédula de la hoja de carnet.</li>
+    <li>Los cargos de los funcionarios a los que les aplica cada curso (los que no tienen «N/A») quedan marcados en el curso.
+        Revíselos después en la lista de cursos.</li>
+    <li>Si lo vuelve a importar, lo que ya se cargó no se repite.</li>
+</ol>
+
+<form method="post" enctype="multipart/form-data" class="formulario" id="formulario-importar">
+    {% csrf_token %}
+    <fieldset class="seccion-formulario">
+        <legend>Archivo</legend>
+        <div class="campo{% if error_archivo %} con-error{% endif %}">
+            <label for="archivo">Excel (.xlsx) <span class="requerido">*</span></label>
+            <input type="file" id="archivo" name="archivo" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required>
+            {% if error_archivo %}<small class="error">{{ error_archivo }}</small>{% endif %}
+        </div>
+        <p class="ayuda">El archivo no se guarda en el sistema: solo se leen las fechas de los cursos.</p>
+    </fieldset>
+    <div class="botones-formulario">
+        <button type="submit" class="boton boton-primario" id="boton-importar">Importar cursos</button>
+        <a href="{% url 'cursos:lista' %}" class="boton">Cancelar</a>
+    </div>
+</form>
+
+<script>
+    document.getElementById('formulario-importar').addEventListener('submit', function () {
+        const boton = document.getElementById('boton-importar');
+        boton.disabled = true;
+        boton.textContent = 'Importando…';
+    });
+</script>
+{% endblock %}

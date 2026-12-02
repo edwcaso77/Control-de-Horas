@@ -502,3 +502,42 @@ input[type="file"] { padding: 6px; border: 1px dashed var(--borde); border-radiu
 /* Pantalla de festivos */
 .acciones-festivos { display: flex; flex-direction: column; gap: 12px; margin-bottom: 16px; }
 .acciones-festivos form { margin: 0; }
+
+/* Lista de casillas (por ejemplo, los cargos de un curso) */
+.lista-casillas { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 6px 16px; }
+.lista-casillas label { display: flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 400; }
+.lista-casillas input { width: 18px; height: 18px; }
+
+/* Cursos: semáforo de vencimiento */
+.semaforo { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: .85rem; font-weight: 600; white-space: nowrap; }
+.semaforo-verde { background: #EEF7E8; color: #3F7A17; }
+.semaforo-rojo { background: #FBECEA; color: var(--rojo); }
+.semaforo-neutro { background: #EEF2F5; color: var(--texto-suave); }
+.semaforo-fuerte { background: var(--rojo); color: #fff; }
+.tabla-cursos tr.curso-rojo td:first-child { box-shadow: inset 4px 0 0 var(--rojo); }
+.tabla-cursos tr.curso-verde td:first-child { box-shadow: inset 4px 0 0 var(--verde); }
+.renovacion-pendiente { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.resumen-curso { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 0 0 16px; padding: 12px 16px;
+    background: #fff; border: 1px solid var(--borde); border-radius: 8px; }
+
+/* Aviso de cursos arriba de todas las páginas */
+.aviso-cursos { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 0 0 16px; padding: 12px 16px;
+    border-radius: 8px; border-left: 6px solid; }
+.aviso-cursos-rojo { background: #FBECEA; border-color: var(--rojo); }
+.aviso-cursos-verde { background: #EEF7E8; border-color: var(--verde); }
+.aviso-cursos ul { margin: 4px 0 0; padding-left: 18px; }
+.aviso-cursos .boton { margin-left: auto; }
+
+/* Seguimiento de cursos (administrador) */
+.resumen-cursos { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin: 0 0 8px; }
+.resumen-cursos-tarjeta { display: flex; flex-direction: column; gap: 2px; padding: 12px 16px; background: #fff;
+    border: 1px solid var(--borde); border-left: 6px solid var(--borde); border-radius: 8px; }
+.resumen-cursos-tarjeta strong { font-size: 1.6rem; line-height: 1.1; }
+.resumen-cursos-tarjeta span { color: var(--texto-suave); font-size: .9rem; }
+.resumen-vencido { border-left-color: var(--rojo); }
+.resumen-por_vencer { border-left-color: #E3A008; }
+.resumen-sin_registro { border-left-color: var(--texto-suave); }
+.resumen-al_dia { border-left-color: var(--verde); }
+.barra-filtros { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0; }
+.barra-filtros input[type="search"] { min-width: 220px; }
+.renovacion-rechazada { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-bottom: 6px; }

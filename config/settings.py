@@ -66,6 +66,7 @@ INSTALLED_APPS = [
     'turnos',
     'horas_extra',
     'reportes',
+    'cursos',
 ]
 
 MIDDLEWARE = [
@@ -92,6 +93,8 @@ TEMPLATES = [
                 'django.contrib.messages.context_processors.messages',
                 'funcionarios.context_processors.permisos',
                 'horas_extra.context_processors.pendientes',
+                'cursos.context_processors.avisos_cursos',
+                'cursos.context_processors.renovaciones_pendientes',
             ],
         },
     },

@@ -18,5 +18,6 @@ urlpatterns = [
     path('cuadro-de-turno/', include('turnos.urls')),
     path('horas-extra/', include('horas_extra.urls')),
     path('reportes/', include('reportes.urls')),
+    path('cursos/', include('cursos.urls')),
     path('', include('calendario.urls')),
 ]

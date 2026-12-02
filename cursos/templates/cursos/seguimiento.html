@@ -1,0 +1,89 @@
+{% extends 'base.html' %}
+
+{% block titulo %}Seguimiento de cursos{% endblock %}
+
+{% block contenido %}
+<header class="encabezado-pagina">
+    <h1>Seguimiento de cursos</h1>
+    <div class="acciones">
+        <a href="{% url 'cursos:seguimiento_excel' %}?ver={{ pestana }}{% if filtros %}&{{ filtros }}{% endif %}" class="boton boton-verde">Descargar Excel</a>
+        <a href="{% url 'cursos:seguimiento_pdf' %}?ver={{ pestana }}{% if filtros %}&{{ filtros }}{% endif %}" class="boton">Descargar PDF</a>
+        <a href="{% url 'cursos:lista' %}" class="boton">Cursos y cargos</a>
+    </div>
+</header>
+
+<div class="resumen-cursos">
+    {% for clave, texto, cantidad in resumen %}
+        <div class="resumen-cursos-tarjeta resumen-{{ clave }}">
+            <strong>{{ cantidad }}</strong>
+            <span>{{ texto }}</span>
+        </div>
+    {% endfor %}
+</div>
+<p class="ayuda">Funcionarios activos{% if area %} de {{ area }}{% endif %}{% if cargo %} con cargo {{ cargo }}{% endif %}{% if busqueda %} que coinciden con «{{ busqueda }}»{% endif %}, según los cursos que pide su cargo.
+    «Por vencer»: faltan {{ dias_verde }} días o menos.</p>
+
+<form method="get" class="barra-filtros">
+    <input type="hidden" name="ver" value="{{ pestana }}">
+    <input type="search" name="q" value="{{ busqueda }}" placeholder="Buscar funcionario" aria-label="Buscar funcionario">
+    <select name="area" aria-label="Área" onchange="this.form.submit()">
+        <option value="">Todas las áreas</option>
+        {% for a in areas %}<option value="{{ a.pk }}"{% if area and a.pk == area.pk %} selected{% endif %}>{{ a }}</option>{% endfor %}
+    </select>
+    <select name="cargo" aria-label="Cargo" onchange="this.form.submit()">
+        <option value="">Todos los cargos</option>
+        {% for c in cargos %}<option value="{{ c.pk }}"{% if cargo and c.pk == cargo.pk %} selected{% endif %}>{{ c }}</option>{% endfor %}
+    </select>
+    <button type="submit" class="boton">Buscar</button>
+    {% if filtros %}<a href="?ver={{ pestana }}" class="boton">Quitar filtros</a>{% endif %}
+</form>
+
+<nav class="pestanas" aria-label="Qué cursos ver">
+    {% for clave, texto in pestanas %}
+        <a href="?ver={{ clave }}{% if filtros %}&{{ filtros }}{% endif %}" class="pestana{% if pestana == clave %} activa{% endif %}">{{ texto }}{% if clave == 'pendientes' and pendientes %} <span class="contador-menu">{{ pendientes }}</span>{% endif %}</a>
+    {% endfor %}
+</nav>
+
+<div class="tabla-contenedor">
+    <table class="tabla tabla-cursos">
+        <thead>
+            <tr>
+                <th>Funcionario</th>
+                <th>Curso</th>
+                <th>Inicio</th>
+                <th>Vence</th>
+                <th>Estado</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for e in filas %}
+                <tr class="curso-{{ e.color }}">
+                    <td>{{ e.funcionario.apellidos }}, {{ e.funcionario.nombres }}<br>
+                        <small class="ayuda">{{ e.funcionario.cargo|default:"Sin cargo" }}{% if e.funcionario.area %} · {{ e.funcionario.area }}{% endif %}</small></td>
+                    <td>{{ e.curso.nombre }}</td>
+                    <td>{{ e.vigente.fecha_inicio|date:'d/m/Y'|default:"—" }}</td>
+                    <td>{% if e.vigente %}{{ e.vigente.fecha_terminacion|date:'d/m/Y'|default:"No se vence" }}{% else %}—{% endif %}</td>
+                    <td><span class="semaforo semaforo-{{ e.color }}{% if e.nivel == 'urgente' or e.nivel == 'vencido' %} semaforo-fuerte{% endif %}">{{ e.texto }}</span></td>
+                    <td>
+                        {% if e.pendiente %}
+                            <a class="boton boton-pequeno boton-primario" href="{% url 'cursos:revisar' e.pendiente.pk %}?siguiente={{ request.get_full_path|urlencode }}">Revisar renovación</a>
+                            <br><small class="ayuda">Hasta {{ e.pendiente.fecha_terminacion|date:'d/m/Y' }}</small>
+                        {% else %}
+                            <a class="boton boton-pequeno" href="{% url 'cursos:ampliar' e.funcionario.pk e.curso.pk %}?siguiente={{ request.get_full_path|urlencode }}">
+                                {% if e.vigente %}Ampliar fecha{% else %}Registrar{% endif %}</a>
+                        {% endif %}
+                    </td>
+                </tr>
+            {% empty %}
+                <tr><td colspan="6" class="vacio">
+                    {% if pestana == 'aviso' %}Ningún funcionario tiene cursos vencidos ni por vencer.
+                    {% elif pestana == 'pendientes' %}No hay renovaciones por revisar.
+                    {% elif pestana == 'sin_registro' %}Todos tienen registrados los cursos de su cargo.
+                    {% else %}No hay cursos para mostrar. Revise en «Cursos y cargos» qué cargos deben tener cada curso.{% endif %}
+                </td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}

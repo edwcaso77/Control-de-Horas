@@ -1,0 +1,27 @@
+{% extends 'base.html' %}
+
+{% block titulo %}Editar curso{% endblock %}
+
+{% block contenido %}
+<header class="encabezado-pagina">
+    <h1>Editar curso</h1>
+    <a href="{% url 'cursos:lista' %}" class="boton">Volver a cursos</a>
+</header>
+
+<form method="post" class="formulario" novalidate>
+    {% csrf_token %}
+    <div style="max-width: 520px">
+        {% include 'includes/campo.html' with campo=form.nombre %}
+    </div>
+    <fieldset class="seccion-formulario">
+        <legend>{{ form.cargos.label|capfirst }}</legend>
+        <p class="ayuda">{{ form.cargos.help_text }}</p>
+        {{ form.cargos }}
+        {% for error in form.cargos.errors %}<small class="error">{{ error }}</small>{% endfor %}
+    </fieldset>
+    <div class="botones-formulario">
+        <button type="submit" class="boton boton-primario">Guardar</button>
+        <a href="{% url 'cursos:lista' %}" class="boton">Cancelar</a>
+    </div>
+</form>
+{% endblock %}

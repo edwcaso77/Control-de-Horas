@@ -1,0 +1,31 @@
+{% extends 'base.html' %}
+
+{% block titulo %}Ampliar fecha del curso{% endblock %}
+
+{% block contenido %}
+<header class="encabezado-pagina">
+    <h1>{% if estado.vigente %}Ampliar fecha del curso{% else %}Registrar curso{% endif %}</h1>
+    <a href="{{ volver }}" class="boton">Volver</a>
+</header>
+
+{% include 'cursos/_resumen_curso.html' %}
+
+<form method="post" class="formulario" novalidate>
+    {% csrf_token %}
+    <input type="hidden" name="siguiente" value="{{ siguiente }}">
+    {% for error in form.non_field_errors %}<div class="mensaje mensaje-error">{{ error }}</div>{% endfor %}
+    <fieldset class="seccion-formulario">
+        <legend>Fechas del certificado nuevo</legend>
+        <div class="rejilla" style="max-width: 560px">
+            {% include 'includes/campo.html' with campo=form.fecha_inicio %}
+            {% include 'includes/campo.html' with campo=form.fecha_terminacion %}
+        </div>
+        <div style="max-width: 560px">{% include 'includes/campo.html' with campo=form.comentario %}</div>
+        <p class="ayuda">Queda aprobado de una vez. El aviso del funcionario se actualiza con la nueva fecha.</p>
+    </fieldset>
+    <div class="botones-formulario">
+        <button type="submit" class="boton boton-verde">Guardar</button>
+        <a href="{{ volver }}" class="boton">Cancelar</a>
+    </div>
+</form>
+{% endblock %}

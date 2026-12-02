@@ -1,0 +1,67 @@
+{% extends 'base.html' %}
+
+{% block titulo %}Cursos{% endblock %}
+
+{% block contenido %}
+<header class="encabezado-pagina">
+    <h1>Cursos y cargos</h1>
+    <div class="acciones">
+        <a href="{% url 'cursos:importar' %}" class="boton">Importar desde Excel</a>
+        <a href="{% url 'cursos:seguimiento' %}" class="boton">Volver al seguimiento</a>
+    </div>
+</header>
+
+<p class="ayuda">Cada curso se le exige a los funcionarios de los cargos marcados. A ellos se les avisará antes de que se les venza.</p>
+
+<form method="post" class="formulario-en-linea" novalidate>
+    {% csrf_token %}
+    {% include 'includes/campo.html' with campo=form.nombre %}
+    <button type="submit" class="boton boton-verde" style="margin-top: 24px">+ Agregar curso</button>
+</form>
+
+<div class="tabla-contenedor">
+    <table class="tabla">
+        <thead>
+            <tr>
+                <th>Curso</th>
+                <th>Cargos que lo deben tener</th>
+                <th>Registros</th>
+                <th>Estado</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for curso in cursos %}
+                <tr class="{% if not curso.activo %}fila-inactiva{% endif %}">
+                    <td><strong>{{ curso.nombre }}</strong></td>
+                    <td>
+                        {% for cargo in curso.cargos.all %}<span class="etiqueta etiqueta-admin">{{ cargo.nombre }}</span> {% empty %}
+                            <span class="ayuda">Ningún cargo: no se le hace seguimiento a nadie.</span>
+                        {% endfor %}
+                    </td>
+                    <td>{{ curso.registros_aprobados }}</td>
+                    <td>
+                        {% if curso.activo %}<span class="etiqueta etiqueta-activo">Activo</span>
+                        {% else %}<span class="etiqueta etiqueta-inactivo">Inactivo</span>{% endif %}
+                    </td>
+                    <td>
+                        <div class="acciones">
+                            <a href="{% url 'cursos:editar' curso.pk %}" class="boton boton-pequeno">Editar</a>
+                            <form method="post" action="{% url 'cursos:estado' curso.pk %}">
+                                {% csrf_token %}
+                                {% if curso.activo %}
+                                    <button type="submit" class="boton boton-pequeno boton-peligro">Desactivar</button>
+                                {% else %}
+                                    <button type="submit" class="boton boton-pequeno">Activar</button>
+                                {% endif %}
+                            </form>
+                        </div>
+                    </td>
+                </tr>
+            {% empty %}
+                <tr><td colspan="5" class="vacio">Todavía no hay cursos. Agréguelos aquí o impórtelos desde el Excel.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}

@@ -1,0 +1,105 @@
+{% extends 'base.html' %}
+
+{% block titulo %}Cursos importados{% endblock %}
+
+{% block contenido %}
+<header class="encabezado-pagina">
+    <h1>Resultado de la importación</h1>
+    <a href="{% url 'cursos:lista' %}" class="boton boton-primario">Ir a cursos</a>
+</header>
+
+<div class="mensaje mensaje-success">
+    Se cargaron <strong>{{ r.registros_creados }}</strong> registro{{ r.registros_creados|pluralize }} de curso
+    de <strong>{{ r.encontrados|length }}</strong> funcionario{{ r.encontrados|length|pluralize }}.
+    {% if r.registros_existentes %}{{ r.registros_existentes }} ya estaba{{ r.registros_existentes|pluralize:"n" }} cargado{{ r.registros_existentes|pluralize }} y no se repitieron.{% endif %}
+    {% if r.cursos_creados %}<br>Cursos nuevos: {{ r.cursos_creados|join:", " }}.{% endif %}
+</div>
+
+{% if r.no_encontrados %}
+    <section class="errores-importar">
+        <h2>{{ r.no_encontrados|length }} persona{{ r.no_encontrados|length|pluralize }} del Excel no está{{ r.no_encontrados|length|pluralize:"n" }} en el sistema</h2>
+        <p class="ayuda">Sus cursos no se cargaron. Regístrelas en Funcionarios (o corrija el nombre para que coincida) y vuelva a importar el archivo.</p>
+        <div class="tabla-contenedor">
+            <table class="tabla">
+                <thead><tr><th>Nombre en el Excel</th><th>Cargo en el Excel</th></tr></thead>
+                <tbody>
+                    {% for nombre, cargo in r.no_encontrados %}<tr><td>{{ nombre }}</td><td>{{ cargo|default:"—" }}</td></tr>{% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+{% endif %}
+
+{% if r.otra_cedula %}
+    <section class="errores-importar">
+        <h2>{{ r.otra_cedula|length }} nombre{{ r.otra_cedula|length|pluralize }} coincide{{ r.otra_cedula|length|pluralize:"n" }} pero la cédula no</h2>
+        <p class="ayuda">En la hoja de carnet del Excel tienen otra cédula que en el sistema. Para no cargarle cursos a otra persona,
+            no se cargaron. Corrija la cédula donde esté mal y vuelva a importar.</p>
+        <div class="tabla-contenedor">
+            <table class="tabla">
+                <thead><tr><th>Nombre en el Excel</th><th>Funcionario en el sistema</th><th>Documento en el sistema</th></tr></thead>
+                <tbody>
+                    {% for nombre, funcionario in r.otra_cedula %}<tr><td>{{ nombre }}</td><td>{{ funcionario }}</td><td>{{ funcionario.numero_documento }}</td></tr>{% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+{% endif %}
+
+{% if r.revisar %}
+    <section class="errores-importar">
+        <h2>{{ r.revisar|length }} curso{{ r.revisar|length|pluralize }} con fechas que no se entendieron</h2>
+        <p class="ayuda">No se cargaron. Regístrelos a mano cuando esté lista la pantalla de renovación.</p>
+        <div class="tabla-contenedor">
+            <table class="tabla">
+                <thead><tr><th>Funcionario</th><th>Curso</th><th>Qué tiene el Excel</th></tr></thead>
+                <tbody>
+                    {% for nombre, curso, valores in r.revisar %}<tr><td>{{ nombre }}</td><td>{{ curso }}</td><td>{{ valores }}</td></tr>{% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+{% endif %}
+
+{% if r.sin_cargo %}
+    <div class="mensaje mensaje-error">
+        Estos funcionarios no tienen cargo en el sistema, así que no se les puede hacer seguimiento por cargo:
+        {{ r.sin_cargo|join:", " }}.
+    </div>
+{% endif %}
+
+<section>
+    <h2>Cargos marcados en cada curso</h2>
+    {% if r.cargos_agregados %}
+        <p class="ayuda">Salen de los funcionarios a los que les aplica cada curso. Revíselos: si un cargo no debe tener el curso, quítelo al editar el curso.</p>
+        <div class="tabla-contenedor">
+            <table class="tabla">
+                <thead><tr><th>Curso</th><th>Cargos agregados</th></tr></thead>
+                <tbody>
+                    {% for curso, cargos in r.cargos_agregados.items %}
+                        <tr><td>{{ curso }}</td><td>{% for c in cargos %}<span class="etiqueta etiqueta-admin">{{ c }}</span> {% endfor %}</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        <p class="ayuda">No se agregó ningún cargo nuevo a los cursos.</p>
+    {% endif %}
+</section>
+
+<section>
+    <h2>Funcionarios encontrados</h2>
+    <div class="tabla-contenedor">
+        <table class="tabla">
+            <thead><tr><th>Nombre en el Excel</th><th>Funcionario en el sistema</th><th>Cargo</th><th>Registros cargados</th></tr></thead>
+            <tbody>
+                {% for nombre, funcionario, nuevos in r.encontrados %}
+                    <tr><td>{{ nombre }}</td><td>{{ funcionario }}</td><td>{{ funcionario.cargo|default:"—" }}</td><td>{{ nuevos }}</td></tr>
+                {% empty %}
+                    <tr><td colspan="4" class="vacio">Ninguna persona del Excel coincidió con los funcionarios del sistema.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}

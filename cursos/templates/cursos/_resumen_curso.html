@@ -1,0 +1,14 @@
+<div class="resumen-curso">
+    <div>
+        <strong>{{ funcionario.nombre_completo }}</strong>
+        <br><small class="ayuda">{{ funcionario.cargo|default:"Sin cargo" }}{% if funcionario.area %} · {{ funcionario.area }}{% endif %}</small>
+    </div>
+    <div>
+        <strong>{{ curso.nombre }}</strong>
+        <br><small class="ayuda">
+            {% if estado.vigente %}Registrado: {{ estado.vigente.fecha_inicio|date:'d/m/Y'|default:"—" }} al {{ estado.vigente.fecha_terminacion|date:'d/m/Y'|default:"(no se vence)" }}
+            {% else %}No tiene este curso registrado.{% endif %}
+        </small>
+    </div>
+    {% if estado %}<span class="semaforo semaforo-{{ estado.color }}">{{ estado.texto }}</span>{% endif %}
+</div>

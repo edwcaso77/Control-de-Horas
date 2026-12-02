@@ -1,0 +1,37 @@
+{% extends 'base.html' %}
+
+{% block titulo %}Registrar curso{% endblock %}
+
+{% block contenido %}
+<header class="encabezado-pagina">
+    <h1>{% if estado.vigente %}Registrar renovación{% else %}Registrar curso{% endif %}</h1>
+    <a href="{% url 'cursos:mis_cursos' %}" class="boton">Volver a mis cursos</a>
+</header>
+
+<div class="resumen-curso">
+    <strong>{{ estado.curso.nombre }}</strong>
+    {% if estado.vigente %}
+        <span>Registrado actualmente: {{ estado.vigente.fecha_inicio|date:'d/m/Y'|default:"—" }} al {{ estado.vigente.fecha_terminacion|date:'d/m/Y'|default:"(no se vence)" }}</span>
+    {% else %}
+        <span>No tiene este curso registrado.</span>
+    {% endif %}
+    <span class="semaforo semaforo-{{ estado.color }}">{{ estado.texto }}</span>
+</div>
+
+<form method="post" class="formulario" novalidate>
+    {% csrf_token %}
+    {% for error in form.non_field_errors %}<div class="mensaje mensaje-error">{{ error }}</div>{% endfor %}
+    <fieldset class="seccion-formulario">
+        <legend>Fechas del certificado</legend>
+        <div class="rejilla" style="max-width: 560px">
+            {% include 'includes/campo.html' with campo=form.fecha_inicio %}
+            {% include 'includes/campo.html' with campo=form.fecha_terminacion %}
+        </div>
+        <p class="ayuda">El administrador lo revisa con el certificado en físico. Mientras tanto sigue valiendo lo que tiene registrado.</p>
+    </fieldset>
+    <div class="botones-formulario">
+        <button type="submit" class="boton boton-primario">Enviar</button>
+        <a href="{% url 'cursos:mis_cursos' %}" class="boton">Cancelar</a>
+    </div>
+</form>
+{% endblock %}
