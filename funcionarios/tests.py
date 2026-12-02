@@ -309,6 +309,16 @@ class ImportarExcelTests(TestCase):
         self.assertEqual(descarga['Content-Type'], 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
         self.assertRedirects(self.client.get(reverse('funcionarios:credenciales')), reverse('funcionarios:lista'))
 
+    def test_usa_el_cargo_activo_si_hay_otro_igual_desactivado(self):
+        viejo = Cargo.objects.create(nombre='ENFERMERO PROFESIONAL', activo=False)
+        activo = Cargo.objects.create(nombre='Enfermero Profesional')
+        self.assertLess(viejo.pk, activo.pk)
+        respuesta = self._importar([
+            ['CC', '3040', 'Edwin', 'López', 'Enfermero Profesional', 'Urgencias', '', '', '', 'No'],
+        ])
+        self.assertIn('credenciales', respuesta.context)
+        self.assertEqual(Funcionario.objects.get(numero_documento='3040').cargo, activo)
+
     def test_si_una_fila_falla_no_se_crea_ninguno(self):
         antes = Funcionario.objects.count()
         respuesta = self._importar([

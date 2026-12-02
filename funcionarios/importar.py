@@ -234,7 +234,8 @@ def importar(archivo):
                 if not nombre:
                     catalogos[campo] = ''
                     continue
-                objeto = modelo.objects.filter(nombre__iexact=nombre).first()
+                # Puede haber el mismo nombre con otras mayúsculas (uno viejo desactivado): se prefiere el activo.
+                objeto = modelo.objects.filter(nombre__iexact=nombre).order_by('-activo', 'pk').first()
                 if objeto is None:
                     objeto = modelo.objects.create(nombre=nombre)
                     nuevos.append(f'{modelo._meta.verbose_name.capitalize()}: {nombre}')
