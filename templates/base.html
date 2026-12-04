@@ -20,7 +20,7 @@
         <nav class="menu">
             <a href="{% url 'calendario:mes' %}" class="{% if app == 'calendario' and vista != 'festivos' %}activo{% endif %}">Calendario</a>
             <a href="{% url 'horas_extra:solicitar_sin_turno' %}" class="{% if vista == 'solicitar_sin_turno' %}activo{% endif %}">Solicitar hora extra</a>
-            <a href="{% url 'cursos:mis_cursos' %}" class="{% if vista == 'mis_cursos' or vista == 'renovar' %}activo{% endif %}">Mis cursos{% if avisos_cursos %} <span class="contador-menu contador-alarma" title="Cursos vencidos o por vencer">{{ avisos_cursos|length }}</span>{% endif %}</a>
+            <a href="{% url 'cursos:mis_cursos' %}" class="{% if vista == 'mis_cursos' %}activo{% endif %}">Mis cursos{% if avisos_cursos %} <span class="contador-menu contador-alarma" title="Cursos vencidos o por vencer">{{ avisos_cursos|length }}</span>{% endif %}</a>
 
             {% if es_admin %}
                 <span class="menu-titulo">Administración</span>
@@ -31,7 +31,7 @@
                 <a href="{% url 'reportes:conteo' %}"
                    class="{% if app == 'reportes' %}activo{% endif %}">Conteo de horas</a>
                 <a href="{% url 'cursos:seguimiento' %}"
-                   class="{% if app == 'cursos' and vista != 'mis_cursos' and vista != 'renovar' %}activo{% endif %}">Cursos{% if renovaciones_pendientes %} <span class="contador-menu" title="Renovaciones por revisar">{{ renovaciones_pendientes }}</span>{% endif %}</a>
+                   class="{% if app == 'cursos' and vista != 'mis_cursos' %}activo{% endif %}">Cursos{% if renovaciones_pendientes %} <span class="contador-menu" title="Renovaciones por revisar">{{ renovaciones_pendientes }}</span>{% endif %}</a>
                 <a href="{% url 'funcionarios:lista' %}"
                    class="{% if app == 'funcionarios' and not tipo and vista != 'ingresos' %}activo{% endif %}">Funcionarios</a>
                 <a href="{% url 'funcionarios:catalogo' 'cargos' %}"

@@ -19,7 +19,7 @@ from . import descargas, importar
 from .estado import (
     DIAS_ROJO, DIAS_URGENTE, DIAS_VERDE, Nivel, Resumen, estados_de, estados_por_funcionario, resumen_de,
 )
-from .forms import AmpliarForm, CursoForm, NuevoCursoForm, RenovacionForm, RevisionRenovacionForm
+from .forms import AmpliarForm, CursoForm, NuevoCursoForm, RevisionRenovacionForm
 from .models import Curso, RegistroCurso
 
 TAMANO_MAXIMO = 10 * 1024 * 1024
@@ -98,30 +98,6 @@ def mis_cursos(request):
         'funcionario': funcionario,
         'dias_verde': DIAS_VERDE, 'dias_rojo': DIAS_ROJO, 'dias_urgente': DIAS_URGENTE,
     })
-
-
-@login_required
-def renovar(request, curso_id):
-    """El funcionario registra las fechas del curso que volvió a hacer. Queda pendiente hasta que el administrador
-    lo apruebe; mientras tanto sigue valiendo el anterior."""
-    funcionario = _funcionario(request)
-    estado = next((e for e in estados_de(funcionario, timezone.localdate()) if e.curso.pk == curso_id), None)
-    if estado is None:
-        raise Http404
-    if estado.pendiente:
-        messages.error(request, f'Ya registró una renovación de «{estado.curso}» que está en revisión.')
-        return redirect('cursos:mis_cursos')
-    form = RenovacionForm(request.POST or None, vigente=estado.vigente)
-    if form.is_valid():
-        registro = form.save(commit=False)
-        registro.funcionario = funcionario
-        registro.curso = estado.curso
-        registro.estado = RegistroCurso.Estado.PENDIENTE
-        registro.registrado_por = request.user
-        registro.save()
-        messages.success(request, f'Renovación de «{estado.curso}» enviada. El administrador la revisará con el certificado.')
-        return redirect('cursos:mis_cursos')
-    return render(request, 'cursos/renovar.html', {'form': form, 'estado': estado})
 
 
 @require_POST

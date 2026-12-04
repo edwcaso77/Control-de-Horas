@@ -43,7 +43,7 @@ FECHA = forms.DateInput(attrs={'type': 'date'}, format='%Y-%m-%d')
 
 
 class RenovacionForm(forms.ModelForm):
-    """El funcionario registra las fechas del curso que volvió a hacer; el administrador lo aprueba."""
+    """Fechas de un curso que se volvió a hacer: deben vencer después de las que ya están registradas."""
 
     class Meta:
         model = RegistroCurso

@@ -247,37 +247,18 @@ class MisCursosTests(TestCase):
         aviso = self.client.get(reverse('calendario:mes')).context['avisos_cursos'][0]
         self.assertEqual((aviso.texto, aviso.color), ('Vencido hace 1 día', 'rojo'))
 
-    def test_registrar_renovacion_queda_pendiente(self, *_):
+    def test_no_puede_registrar_renovaciones(self, *_):
         self._registro(self.rcp, HOY + datetime.timedelta(days=10))
-        url = reverse('cursos:renovar', args=[self.rcp.pk])
-        respuesta = self.client.post(url, {'fecha_inicio': '2026-11-20', 'fecha_terminacion': '2027-11-20'})
-        self.assertRedirects(respuesta, reverse('cursos:mis_cursos'))
-        pendiente = RegistroCurso.objects.get(estado=RegistroCurso.Estado.PENDIENTE)
-        self.assertEqual((pendiente.funcionario, pendiente.curso, pendiente.registrado_por), (self.ana, self.rcp, self.ana.usuario))
+        respuesta = self.client.get(reverse('cursos:mis_cursos'))
+        self.assertNotContains(respuesta, 'Registrar')
+        self.assertEqual(self.client.get(f'/cursos/mis-cursos/{self.rcp.pk}/renovar/').status_code, 404)
 
-        # Mientras no se apruebe, sigue el aviso, y no puede registrar otra.
-        estado = self.client.get(reverse('cursos:mis_cursos')).context['estados'][0]
-        self.assertEqual((estado.curso, estado.pendiente), (self.rcp, pendiente))
-        self.assertTrue(estado.con_aviso)
-        self.client.post(url, {'fecha_inicio': '2026-11-21', 'fecha_terminacion': '2027-11-21'})
-        self.assertEqual(RegistroCurso.objects.filter(estado=RegistroCurso.Estado.PENDIENTE).count(), 1)
-
-        # La puede cancelar.
+    def test_cancela_una_renovacion_que_estaba_pendiente(self, *_):
+        pendiente = self._registro(self.rcp, HOY + datetime.timedelta(days=400), estado=RegistroCurso.Estado.PENDIENTE)
         self.client.post(reverse('cursos:cancelar_renovacion', args=[pendiente.pk]))
         self.assertFalse(RegistroCurso.objects.filter(pk=pendiente.pk).exists())
 
-    def test_renovacion_debe_vencer_despues(self, *_):
-        self._registro(self.rcp, HOY + datetime.timedelta(days=10))
-        url = reverse('cursos:renovar', args=[self.rcp.pk])
-        respuesta = self.client.post(url, {'fecha_inicio': '2026-11-20', 'fecha_terminacion': '2026-12-05'})
-        self.assertIn('fecha_terminacion', respuesta.context['form'].errors)
-        respuesta = self.client.post(url, {'fecha_inicio': '2027-12-20', 'fecha_terminacion': '2027-12-01'})
-        self.assertIn('fecha_terminacion', respuesta.context['form'].errors)
-        self.assertEqual(RegistroCurso.objects.count(), 1)
-
-    def test_no_registra_cursos_ajenos_ni_cancela_de_otro(self, *_):
-        # Manejo del dolor no es de su cargo ni lo tiene registrado.
-        self.assertEqual(self.client.get(reverse('cursos:renovar', args=[self.dolor.pk])).status_code, 404)
+    def test_no_cancela_renovaciones_de_otro(self, *_):
         luis = crear_funcionario('3000', nombres='Luis')
         ajeno = RegistroCurso.objects.create(funcionario=luis, curso=self.rcp, fecha_terminacion=HOY)
         self.assertEqual(self.client.post(reverse('cursos:cancelar_renovacion', args=[ajeno.pk])).status_code, 404)
@@ -346,6 +327,15 @@ class SeguimientoAdminTests(TestCase):
         self.client.force_login(self.ana.usuario)
         self.assertNotIn('avisos_cursos', self.client.get(reverse('calendario:mes')).context)
 
+    def test_ampliar_debe_vencer_despues(self, *_):
+        self._registro(self.ana, self.rcp, 10)
+        url = reverse('cursos:ampliar', args=[self.ana.pk, self.rcp.pk])
+        antes = HOY + datetime.timedelta(days=5)
+        for inicio, fin in ((HOY, antes), (HOY + datetime.timedelta(days=400), HOY + datetime.timedelta(days=390))):
+            respuesta = self.client.post(url, {'fecha_inicio': inicio.isoformat(), 'fecha_terminacion': fin.isoformat()})
+            self.assertIn('fecha_terminacion', respuesta.context['form'].errors)
+        self.assertEqual(RegistroCurso.objects.count(), 1)
+
     def test_ampliar_no_acepta_direccion_externa(self, *_):
         url = reverse('cursos:ampliar', args=[self.ana.pk, self.lavado.pk])
         respuesta = self.client.post(url, {'fecha_inicio': '2026-11-25', 'fecha_terminacion': '2027-11-25',
@@ -386,7 +376,7 @@ class SeguimientoAdminTests(TestCase):
         respuesta = self.client.get(reverse('cursos:mis_cursos'))
         self.assertContains(respuesta, 'Renovación rechazada')
         self.assertContains(respuesta, 'El certificado es de otro curso')
-        self.assertNotContains(respuesta, reverse('cursos:renovar', args=[self.lavado.pk]))
+        self.assertNotContains(respuesta, 'Registrar')
 
     def test_decision_invalida_y_ya_revisada(self, *_):
         pendiente = self._registro(self.ana, self.lavado, 400, estado=RegistroCurso.Estado.PENDIENTE)
