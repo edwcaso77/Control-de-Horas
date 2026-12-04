@@ -48,8 +48,6 @@
                                     {% if e.rechazado.comentario %}<small class="ayuda">«{{ e.rechazado.comentario }}»</small>{% endif %}
                                 </div>
                             {% endif %}
-                            <a class="boton boton-pequeno{% if e.color == 'rojo' %} boton-primario{% endif %}" href="{% url 'cursos:renovar' e.curso.pk %}">
-                                {% if e.vigente %}Registrar renovación{% else %}Registrar curso{% endif %}</a>
                         {% endif %}
                     </td>
                 </tr>

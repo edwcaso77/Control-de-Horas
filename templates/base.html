@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{% block titulo %}Inicio{% endblock %} · Control de Horas</title>
     <link rel="icon" type="image/png" href="{% static 'img/icono.png' %}">
-    <link rel="stylesheet" href="{% static 'css/base.css' %}?v=6">
+    <link rel="stylesheet" href="{% static 'css/base.css' %}?v=7">
     {% block estilos %}{% endblock %}
 </head>
 <body>
@@ -20,7 +20,7 @@
         <nav class="menu">
             <a href="{% url 'calendario:mes' %}" class="{% if app == 'calendario' and vista != 'festivos' %}activo{% endif %}">Calendario</a>
             <a href="{% url 'horas_extra:solicitar_sin_turno' %}" class="{% if vista == 'solicitar_sin_turno' %}activo{% endif %}">Solicitar hora extra</a>
-            <a href="{% url 'cursos:mis_cursos' %}" class="{% if vista == 'mis_cursos' or vista == 'renovar' %}activo{% endif %}">Mis cursos{% if avisos_cursos %} <span class="contador-menu" title="Cursos vencidos o por vencer">{{ avisos_cursos|length }}</span>{% endif %}</a>
+            <a href="{% url 'cursos:mis_cursos' %}" class="{% if vista == 'mis_cursos' or vista == 'renovar' %}activo{% endif %}">Mis cursos{% if avisos_cursos %} <span class="contador-menu contador-alarma" title="Cursos vencidos o por vencer">{{ avisos_cursos|length }}</span>{% endif %}</a>
 
             {% if es_admin %}
                 <span class="menu-titulo">Administración</span>

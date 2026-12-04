@@ -381,12 +381,12 @@ class SeguimientoAdminTests(TestCase):
         pendiente.refresh_from_db()
         self.assertEqual((pendiente.estado, pendiente.comentario, pendiente.fecha_terminacion),
                          (RegistroCurso.Estado.RECHAZADO, 'El certificado es de otro curso', fin))
-        # El funcionario ve que se la rechazaron y puede registrar otra.
+        # El funcionario ve que se la rechazaron; en su perfil ya no está el botón para registrar renovaciones.
         self.client.force_login(self.ana.usuario)
         respuesta = self.client.get(reverse('cursos:mis_cursos'))
         self.assertContains(respuesta, 'Renovación rechazada')
         self.assertContains(respuesta, 'El certificado es de otro curso')
-        self.assertContains(respuesta, reverse('cursos:renovar', args=[self.lavado.pk]))
+        self.assertNotContains(respuesta, reverse('cursos:renovar', args=[self.lavado.pk]))
 
     def test_decision_invalida_y_ya_revisada(self, *_):
         pendiente = self._registro(self.ana, self.lavado, 400, estado=RegistroCurso.Estado.PENDIENTE)
