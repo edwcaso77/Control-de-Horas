@@ -404,11 +404,11 @@ input:focus, select:focus {
     font-weight: 700;
 }
 
-/* Alarmas de cursos (Mis cursos): siempre en rojo y parpadeando. */
-.contador-alarma {
-    background: var(--rojo);
-    animation: parpadeo 1.2s ease-in-out infinite;
-}
+/* Alarmas de cursos (Mis cursos): siempre en rojo. */
+.contador-alarma { background: var(--rojo); }
+
+/* Contadores del menú que titilan: Mis cursos y Horas extra por revisar. */
+.contador-parpadea { animation: parpadeo 1.2s ease-in-out infinite; }
 
 @keyframes parpadeo {
     50% { opacity: .15; }
@@ -416,7 +416,7 @@ input:focus, select:focus {
 
 /* Quien tiene desactivadas las animaciones en su equipo la ve fija. */
 @media (prefers-reduced-motion: reduce) {
-    .contador-alarma { animation: none; }
+    .contador-parpadea { animation: none; }
 }
 
 /* Pestañas de filtro (listado de horas extra) */
