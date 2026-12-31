@@ -11,6 +11,12 @@
     <a href="{% url 'turnos:tipo_crear' %}" class="boton boton-verde">+ Nuevo tipo de turno</a>
 </header>
 
+{% if tipos %}
+<div class="filtros">
+    <input type="search" id="buscar-turno" placeholder="Buscar por código, nombre u horario" aria-label="Buscar turno" autocomplete="off">
+</div>
+{% endif %}
+
 <div class="tabla-contenedor">
     <table class="tabla">
         <thead>
@@ -25,7 +31,7 @@
         </thead>
         <tbody>
             {% for tipo in tipos %}
-                <tr class="{% if not tipo.activo %}fila-inactiva{% endif %}">
+                <tr class="{% if not tipo.activo %}fila-inactiva{% endif %}" data-buscar="{{ tipo.abreviatura }} {{ tipo.nombre }} {{ tipo.horario }}">
                     <td><span class="chip" style="background: {{ tipo.color }}; color: {{ tipo.color_texto }}">{{ tipo.abreviatura }}</span></td>
                     <td>{{ tipo.nombre }}</td>
                     <td>{{ tipo.horario }}</td>
@@ -51,7 +57,32 @@
             {% empty %}
                 <tr><td colspan="6" class="vacio">Todavía no hay tipos de turno. Cree el primero, por ejemplo: Mañana, Tarde, Noche y Descanso.</td></tr>
             {% endfor %}
+            <tr id="sin-resultados" hidden><td colspan="6" class="vacio">Ningún turno coincide con la búsqueda.</td></tr>
         </tbody>
     </table>
 </div>
+
+<script>
+    // Filtra la tabla mientras se escribe, sin distinguir tildes ni mayúsculas.
+    (function () {
+        const buscador = document.getElementById('buscar-turno');
+        if (!buscador) return;
+        const palabras = (texto) => texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+            .split(/[^a-z0-9:.]+/).filter(Boolean);
+        const filas = Array.from(document.querySelectorAll('tr[data-buscar]'), (fila) => ({ fila, palabras: palabras(fila.dataset.buscar) }));
+        // Con una o dos letras se busca por el comienzo de cada palabra, para que «C1» o «T» no traigan casi todo.
+        const coincide = (palabra, buscada) => buscada.length > 2 ? palabra.includes(buscada) : palabra.startsWith(buscada);
+        function filtrar() {
+            const buscadas = palabras(buscador.value);
+            let visibles = 0;
+            filas.forEach((f) => {
+                f.fila.hidden = !buscadas.every((b) => f.palabras.some((p) => coincide(p, b)));
+                if (!f.fila.hidden) visibles += 1;
+            });
+            document.getElementById('sin-resultados').hidden = visibles > 0;
+        }
+        buscador.addEventListener('input', filtrar);
+        filtrar(); // al volver atrás el navegador puede conservar lo escrito
+    })();
+</script>
 {% endblock %}
